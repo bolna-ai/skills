@@ -1,6 +1,6 @@
 ---
 name: build-workflow
-description: "Build a Bolna workflow from a written spec: read the document and any SOP or code of conduct, check it covers every section a build needs, ask what it leaves open, write the definition, then save, validate and fix it until it is clean, and publish only after the user agrees. Use when the user has a workflow spec, PRD, Notion page or plain description of a calling journey (who to call, retries, call windows, routing on dispositions, APIs, WhatsApp, follow-ups) and wants it built as a Bolna workflow."
+description: "Build a Bolna workflow from anything from a one-line ask to a full spec with an SOP: fill safe defaults, ask only what can't be guessed, write the definition, then save, validate and fix it until it is clean, and publish only after the user agrees. Use when the user wants a Bolna workflow or calling journey built: who to call, retries, call windows, routing on call outcomes or extractions, APIs, WhatsApp, follow-ups, whether they give one line, a description, a PRD or Notion spec."
 license: MIT
 compatibility: Requires internet access and a Bolna API key (BOLNA_API_KEY). Works with the Bolna MCP server's workflow tools or the equivalent REST endpoints.
 metadata:
@@ -11,11 +11,11 @@ metadata:
     primaryEnv: BOLNA_API_KEY
 ---
 
-# Build a Workflow from a Spec
+# Build a Workflow
 
 The end state:
 
-- A workflow in the user's Bolna account whose draft validates with no errors, and every warning left is one the user accepted.
+- A workflow in the user's Bolna account, built from whatever they gave: one line, a description or a full spec, whose draft validates with no errors, and every warning left is one the user accepted.
 - The user has read, in plain words, what the workflow does to a lead, and what it does differently from the spec.
 - It is published only if the user said so.
 
@@ -41,14 +41,27 @@ The end state:
 
 Every REST call takes `Authorization: Bearer $BOLNA_API_KEY`.
 
-## Step 1: Get the spec and the SOP
+## Step 1: Take what the user gives
 
-Ask for two things, as text or files:
+Build from whatever the user brings: a one-line ask ("call my new leads and retry twice if they don't pick up"), a paragraph, or a full spec. Never require a spec or an SOP, and never send the template to someone who asked for something simple.
 
-1. **The spec**: what the workflow does. A Notion page, PRD or plain description is fine.
-2. **The SOP or code of conduct**, if the client has one: calling hours, daily attempt and connected-call caps, the minimum gap between calls, the caller number, SMS and payment-link limits, what the agent must and must never say. It binds the workflow as much as the spec does.
+- **A short ask:** fill every gap with the defaults below and build. Ask only what no default can answer. [references/examples.md](references/examples.md) has three one-line asks built and validated.
+- **A spec:** check it against the sections in [references/spec-template.md](references/spec-template.md) (goal and scope, input mapping, state variables, start and daily window, pre-call checks, routing, post-call actions, end of day, API notes). A missing section gets a default when one is safe, and a question when a guess could break a path.
+- **An SOP or code of conduct** (calling hours, attempt caps, gaps between calls, what the agent must never say), when the user has one or mentions one: it binds the workflow as much as the ask does.
 
-Check the spec against the sections in [references/spec-template.md](references/spec-template.md): goal and scope, input mapping, state variables, start and daily window, pre-call checks, routing, post-call actions, end of day, API notes. A section can be loose, but it must be there. If input mapping, routing or post-call actions are missing, ask for them before going on. Offer the template when most sections are missing.
+Defaults for anything the user didn't say:
+
+| Gap | Default |
+|---|---|
+| Who gets called | Each entry's `mobile_number`, declared on the start node as `phone`, required |
+| Which agent | The only agent in the account, or the one whose name matches the ask. Ask when several fit or none does |
+| Retries asked for, no count or gap | 2 retries, 1 hour apart, on `busy`, `no_answer` and `failed` |
+| No retries asked for | None: every call outcome goes to an end node |
+| Endings | `completed` ends as success, everything else as failure |
+| Timezone | Only when the ask needs local time (a calling window, "next morning"). An Indian business is `Asia/Kolkata`; otherwise ask |
+| APIs, WhatsApp, callbacks, extractions | None unless asked for |
+
+Never default an agent when it's ambiguous, a URL, an auth header, a WhatsApp campaign name, a phone number or a business value such as a cap or an amount. Ask.
 
 ## Step 2: Read the account
 
@@ -56,20 +69,23 @@ Call `list_workflow_node_types` and `list_agents`. The node-type catalog is the 
 
 ## Step 3: Review with the user before building
 
-Show the user four short lists, in plain words: what happens to a lead or a call, never node ids, JSON or grammar words.
+Tell the user, in plain words, what the workflow will do to a lead or a call: never node ids, JSON or grammar words. Name every default you used so they can change it.
+
+For a short ask, a few lines are enough: who gets called by which agent, what happens on each outcome, the defaults, and any question. If nothing needs an answer, say you are building it with those defaults and go on.
+
+For a spec, show four short lists:
 
 | List | One row per | Status |
 |---|---|---|
 | **Coverage** | Template section | given, missing, defaulted (name the default), not needed |
 | **Feasibility** | Requirement the spec states: each check, rule, branch, wait, API, limit and state update | supported, workaround (say what is different and what it means for a lead), unsupported (say what to do instead) |
-| **Compliance** | SOP rule | built (where), needs an answer, agent prompt (only the agent's prompt can enforce what is said on the call; name which agents), not possible, conflict |
-| **Questions** | Decision the spec leaves open, TBD or placeholder | required or safe to guess, with your suggested answer |
+| **Compliance** | SOP rule (skip without an SOP) | built (where), needs an answer, agent prompt (only the agent's prompt can enforce what is said on the call; name which agents), not possible, conflict |
+| **Questions** | Decision left open, TBD or placeholder | required or safe to guess, with your suggested answer |
 
-Ask the questions, most blocking first, one decision each. Typical required ones: which agent makes each call (offer agents by name and id), real API URLs and auth, response fields, callback timeouts, WhatsApp campaign names, caps, the timezone. Where the spec and the SOP disagree, plan the stricter rule and ask which wins.
+Ask the questions, most blocking first, one decision each. Typical required ones: which agent makes each call when several fit (offer agents by name and id), real API URLs and auth, response fields, WhatsApp campaign names, caps. Where the spec and the SOP disagree, plan the stricter rule and ask which wins.
 
 Typical workarounds and limits to flag:
 
-- A time node can't wait "until 08:10 tomorrow" unless something supplies that moment as an ISO string. A fixed `delay` is the only computed wait.
 - One retry node loops at most 10 times per contact, for the whole run. Its count never resets per day.
 - A data formatter, CSV intake or recording upload job is not a workflow step. It runs outside the workflow.
 
@@ -83,7 +99,7 @@ Follow [references/grammar.md](references/grammar.md). The points that most ofte
 - Declare every `entry.<name>` the graph reads in the start node's `fields`. Declare `mobile_number` as `phone`, required, when an agent dials the default recipient.
 - Guard any value that can be missing (an optional entry field, a mapped API response or callback value) with `exists` before comparing it, or the case silently never fires.
 - Type numbers as `number`, never `string`. `>`, `<` compare numbers only, so compare epoch seconds, never ISO date strings.
-- Set `defaults.timezone` whenever the spec names a zone. Build a calling window from `system.current_hour * 60 + system.current_minute`.
+- Set `defaults.timezone` whenever the ask names a zone. Outside a calling window, set `state.next_slot` (typed `timestamp`) to `system.current_day_start` plus the opening time in seconds (plus 86400 for tomorrow) and wait on it with a time node `{"at": {"var": "state.next_slot"}}`, as example 2 does.
 - Route every `call.status` the spec cares about, and every other outcome to an `end` node. A callback node must route `callback.status == "timeout"`.
 - An extraction node's only predecessor is its agent node.
 - A loop goes through a `retry` node and never back to the start node.
