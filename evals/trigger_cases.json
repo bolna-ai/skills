@@ -32,6 +32,14 @@
     ]
   },
   {
+    "skill": "build-workflow",
+    "queries": [
+      "Build a Bolna workflow from this spec",
+      "Turn this Notion PRD into a workflow",
+      "Create a calling workflow with retries and a call window"
+    ]
+  },
+  {
     "skill": "create-batch",
     "queries": [
       "Upload a CSV and run a Bolna campaign",
