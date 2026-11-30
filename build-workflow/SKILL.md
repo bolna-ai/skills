@@ -32,10 +32,12 @@ The end state:
 | Step | Bolna MCP tool | REST |
 |---|---|---|
 | Node types and their config | `list_workflow_node_types` | `GET https://api.bolna.ai/workflow-node-types` |
-| Agents | `list_agents` | `GET https://api.bolna.ai/v2/agent/all` |
+| Agents (ids and names, up to 50 a page) | `list_agents` | `GET https://api.bolna.ai/v2/agent/all` |
+| An agent's extractions | `list_dispositions` | |
 | Create | `create_workflow` | `POST https://api.bolna.ai/workflows` |
 | Read the draft and its revision | `get_workflow_draft` | `GET https://api.bolna.ai/workflows/{id}/draft` |
 | Save | `save_workflow_draft` | `PUT https://api.bolna.ai/workflows/{id}/draft` |
+| Fix a few nodes | `patch_workflow_draft` | |
 | Validate | `validate_workflow` | `POST https://api.bolna.ai/workflows/{id}/validate` |
 | Publish | `publish_workflow` | `POST https://api.bolna.ai/workflows/{id}/publish` |
 
@@ -65,7 +67,7 @@ Never default an agent when it's ambiguous, a URL, an auth header, a WhatsApp ca
 
 ## Step 2: Read the account
 
-Call `list_workflow_node_types` and `list_agents`. The node-type catalog is the account's live contract: where it differs from [references/grammar.md](references/grammar.md), follow the catalog. Use only agent ids `list_agents` returns.
+Call `list_workflow_node_types` and `list_agents` (page through with `page_size` 50 until a page comes back short). Before routing on an extraction, check the agent has it with `list_dispositions`. If it doesn't, tell the user the agent needs one (the `bolna-extraction-designer` skill designs it) instead of building a branch validation will reject (`unknown_selected_field`). The node-type catalog is the account's live contract: where it differs from [references/grammar.md](references/grammar.md), follow the catalog. Use only agent ids `list_agents` returns.
 
 ## Step 3: Review with the user before building
 
