@@ -1,0 +1,12 @@
+version: 2
+updates:
+  # One grouped PR a month keeps action pins current without a PR per action.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      github-actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci
