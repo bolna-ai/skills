@@ -54,7 +54,7 @@ Inspect `./bolna-migration-out/migration-report.md` with the user before applyin
 | Prompt & welcome variables `{{var}}` | `{var}` | Auto-converted; pass values in `user_data` on `POST /call`. |
 | ElevenLabs Workflows / Vapi Squads / LiveKit handoffs / Pipecat Flows | `graph_agent` | Beta feature — pass `--no-beta` or let the CLI fall back to `simple_llm_agent` if the account lacks access. |
 | ElevenLabs `language_presets` | `multilingual_config` | Per-language prompt + STT + TTS carried over. |
-| ElevenLabs `data_collection` & `evaluation` / Vapi `analysisPlan` | `POST /dispositions/bulk` + `summarization` task | Typed validation (`numeric`, `boolean`, `email`, `regex`, `timestamp`) + categorical `objective_options`. |
+| ElevenLabs `data_collection` & `evaluation` / Vapi `analysisPlan` | `POST /dispositions/bulk` (plus built-in Call Summary) | Typed validation (`numeric`, `boolean`, `email`, `regex`, `timestamp`) + categorical `objective_options`. Custom summary prompts map to a disposition; legacy `summarization` tasks are retired. |
 | Knowledge bases (URLs, PDFs, text) | `POST /knowledgebase` | Plain text/MD docs are auto-rendered to PDF (<=20 MB) and polled until `processed`. |
 | BYOK provider keys | `POST /providers` | Source APIs mask secrets; export missing keys or add them in Bolna Dashboard -> Developers -> Provider Keys. |
 | SIP trunks & DIDs | `/trunk/trunks`, `/gateways`, `/ip-acls`, `/numbers` | Transport must be `udp` or `tcp` (`tls` rejected with 422). Pull Bolna edge IPs/domain from `GET /trunk/pop`. |
