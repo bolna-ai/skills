@@ -90,6 +90,7 @@ The right skill loads automatically based on what you ask.
 | `setup-tools` | Give agents function-calling tools: live transfer, Cal.com booking, any HTTP API, and DTMF keypad input. |
 | `create-knowledgebase` | Add RAG over PDFs or URLs, including multilingual document support. |
 | `manage-subaccounts` | Multi-tenant workspaces for agencies and enterprise teams (auto-provisioned API keys). |
+| `migrate-to-bolna` | Migrate full voice platforms from ElevenLabs, Vapi, LiveKit, or Pipecat to Bolna (agents, graph flows, tools, KBs, dispositions, SIP trunks, batches, SDK cutover). |
 
 ## Resources
 

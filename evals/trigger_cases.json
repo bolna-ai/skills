@@ -71,5 +71,14 @@
       "Why did this execution fail?",
       "The webhook didn't arrive after a call"
     ]
+  },
+  {
+    "skill": "migrate-to-bolna",
+    "queries": [
+      "Migrate my ElevenLabs voice agents to Bolna",
+      "Move our Vapi assistants, squads, and SIP trunks to Bolna",
+      "Convert this LiveKit Agents Python repo to Bolna",
+      "Migrate our Pipecat voice pipeline and flows to Bolna"
+    ]
   }
 ]
