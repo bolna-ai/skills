@@ -56,7 +56,7 @@ Ask every open question in one message, most blocking first. If nothing blocks, 
 
 ## Step 2: Read the account
 
-Call `list_providers`, `list_voices` and `list_phone_numbers`. Pick:
+Call `list_providers` and `list_phone_numbers`. For voices, call `list_tts_providers` with the call's `language` (`en`, `hi`, ...), then `list_voices` with the provider's `id`, the model's `id` and the same `language`. All three are required, and both IDs are the UUIDs: passing the model slug (`model_id`, e.g. `eleven_turbo_v2_5`) returns no voices. In the agent's `synthesizer`, use the voice's `voice_id` and `name` with the model slug. Pick:
 
 | Choice | Default |
 |---|---|
@@ -95,7 +95,7 @@ Change what the user asks and show only the changed parts again.
 
 ## Step 6: Hand over and test
 
-Give the user the `agent_id`, where to find it in the [dashboard](https://platform.bolna.ai), and the variables to pass. Then offer one test call to their own number with `start_outbound_call` and sample `user_data`. Once it ends, hand the execution ID to `test-agent` to review the call and tune the agent.
+Give the user the `agent_id`, where to find it in the [dashboard](https://platform.bolna.ai), and the variables to pass. Then offer one test call to their own number with `start_outbound_call` and sample `user_data`. If that request times out, check `list_agent_executions` before retrying so the user isn't called twice. Once it ends, hand the execution ID to `test-agent` to review the call and tune the agent.
 
 ## See also
 

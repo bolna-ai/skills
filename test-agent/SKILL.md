@@ -43,9 +43,9 @@ Call, read, fix one thing, call again. Each round is one real call to the user's
 
 ## Step 2: Call and wait
 
-`start_outbound_call` with `agent_id`, the user's `recipient_phone_number` and `user_data`. Tell the user what to say or do on the call for the chosen case.
+`start_outbound_call` with `agent_id`, the user's `recipient_phone_number` and `user_data`. Tell the user what to say or do on the call for the chosen case. If the call request errors or times out (e.g. HTTP 504), do not retry: the call may already be queued. Check `list_agent_executions` for the agent first, and retry only if no new execution appeared.
 
-Poll `get_execution` every few seconds until `status` is terminal: `completed`, `no-answer`, `busy`, `failed`, `canceled`, `stopped`, `error` or `balance-low`. `call-disconnected` is not the end: duration, cost, recording and extraction arrive with `completed`.
+Poll `get_execution` every few seconds until `status` is terminal: `completed`, `no-answer`, `busy`, `failed`, `canceled`, `stopped`, `error` or `balance-low`. `call-disconnected` is not the end: duration, cost, recording and extraction arrive with `completed`. The final status can take a minute or two to land on `get_execution`; `get_execution_debug` may show it sooner.
 
 ## Step 3: Read the call
 
