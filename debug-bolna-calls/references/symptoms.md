@@ -51,8 +51,8 @@ Extended symptom → cause → fix table. Use as a checklist when triaging.
 | `from_phone_number not owned` | Number not registered to your account | `GET /phone-numbers/all`; if BYOT, register on the SIP trunk first |
 | `invalid phone number format` | Missing `+` or country code | E.164 only: `+91XXXXXXXXXX` |
 | Indian 140/160 number rejected | Compliance not complete (DLT / Header / Template) | See `india-compliance.md` |
-| SIP trunk: silent call after answer | SRTP / media encryption mismatch | `media_encryption: "no"` or `optimistic: true` |
-| SIP trunk: outbound silently fails | UDP fragmentation | `transport: "transport-tcp"` |
+| SIP trunk: silent call after answer | RTP blocked between carrier and Bolna | Allow the RTP range from `GET /trunk/pop`; turn off carrier silence suppression |
+| SIP trunk: outbound call fails | Agent not on `trunk`, or caller ID not a trunk number | `telephony_provider: "trunk"`; `from_phone_number` on an outbound-enabled trunk |
 | Carrier hangup with `Carrier ended because call limit exceeded` | Carrier-side duration cap (typical: 1 hour) | Lower `call_terminate`; route long calls through a different carrier |
 | Many `no-answer` from one region | Local carrier coverage issue | Switch telephony provider for that region (Plivo / Vobiz / Exotel for India) |
 
@@ -61,7 +61,7 @@ Extended symptom → cause → fix table. Use as a checklist when triaging.
 | Symptom | Probable cause | Fix |
 |---|---|---|
 | Webhook never arrives | `webhook_url` not set on agent | Patch `agent_config.webhook_url` |
-| Webhook arrives but server didn't receive it | Firewall blocks `13.203.39.153` | Whitelist source IP |
+| Webhook arrives but server didn't receive it | Firewall blocks Bolna's source IPs | Whitelist `13.203.39.153`, `13.126.9.249`, `13.202.133.53` |
 | Duplicate webhooks | Multiple status transitions = multiple webhooks | Dedupe by `execution_id` + `status` |
 | Webhook fires for status I don't care about | Bolna posts on every transition | Filter on `status == "completed"` in your receiver |
 | Webhook times out | Receiver doing sync work | Return `2xx` immediately, process async |

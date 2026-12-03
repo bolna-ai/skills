@@ -74,10 +74,12 @@ Always **E.164**: `+91XXXXXXXXXX`, `+1XXXXXXXXXX`. Bare digits and national form
 
 ## Webhook source IP
 
-Bolna delivers webhooks from this single IP — whitelist it on your firewall:
+Bolna delivers webhooks from these IPs — whitelist all three on your firewall:
 
 ```
 13.203.39.153
+13.126.9.249
+13.202.133.53
 ```
 
 Webhook payload shape = `GET /executions/{execution_id}` response. See `execution-payload.md`.

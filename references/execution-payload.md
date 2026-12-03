@@ -89,7 +89,7 @@ Present only on calls where the agent transferred to a human or external number.
 
 ## Webhook delivery
 
-- **From IP** `13.203.39.153` — whitelist this single address.
+- **From IPs** `13.203.39.153`, `13.126.9.249` and `13.202.133.53` — whitelist all three.
 - **Method** `POST` with the JSON above as the body.
 - **Idempotency key** is the execution `id` (or `provider_call_id` if you care about the carrier-level identity). Multiple status transitions fire multiple webhooks for the same execution; dedupe by `id` + `status`.
 - **Order** is generally `scheduled` → `queued` → `initiated` → `ringing` → `in-progress` → `call-disconnected` → `completed`, but networks can reorder. Treat each webhook as the *latest known state*, not a delta.

@@ -68,10 +68,10 @@ curl --request PATCH \
   --url "https://api.bolna.ai/v2/agent/$AGENT_ID" \
   --header "Authorization: Bearer $BOLNA_API_KEY" \
   --header "Content-Type: application/json" \
-  --data '{"agent_config":{"telephony_provider":"sip-trunk"}}'
+  --data '{"agent_config":{"telephony_provider":"trunk"}}'
 ```
 
-After this, map a SIP trunk phone number with `setup-inbound` for inbound calls, or use a trunk DID as the outbound caller ID.
+After this, assign the agent to trunk numbers for inbound calls and pass a trunk number as `from_phone_number` on outbound calls — see `setup-sip-trunk`.
 
 ## Stop queued calls
 

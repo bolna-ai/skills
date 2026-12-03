@@ -1,8 +1,8 @@
 ---
 name: setup-sip-trunk
-description: "Bring your own SIP trunk to Bolna (BYOT) for AI voice agents. Create a trunk with gateways, IP-based or user/password auth, UDP/TCP/TLS transport, optional SDES (SRTP) media encryption, add DID numbers, and wire them to agents for inbound or outbound calls. Use with Twilio Elastic SIP, Plivo Zentrunk, Telnyx, Vonage, Zadarma, DIDWW, or any standards-compliant trunk. Covers IP whitelisting (`13.200.45.61`), origination URI setup, and the classic SRTP-mismatch / UDP-fragmentation / TLS-without-SDES diagnostic flow."
+description: "Connect your own SIP carrier to Bolna with the current SIP trunks API (/trunk): create the trunk, add the carrier's signalling IPs for inbound and gateways for outbound, add numbers with their destination keys, configure Bolna's edge values at the carrier, assign agents, switch agents to the trunk telephony provider, and verify with echo test calls that need no agent. Works through the Bolna MCP server's trunk tools or the REST API. Use for Twilio Elastic SIP, Plivo Zentrunk, Telnyx, Vobiz, Airtel, Acefone or any SIP carrier, and when moving off Legacy SIP trunks (/sip-trunks)."
 license: MIT
-compatibility: Requires internet, a Bolna API key (BOLNA_API_KEY), and Bolna SIP-trunking beta access (contact enterprise@bolna.ai).
+compatibility: Works best with the Bolna MCP server (mcp.bolna.ai) connected; falls back to the REST API with a Bolna API key (BOLNA_API_KEY).
 metadata:
   openclaw:
     requires:
@@ -11,301 +11,93 @@ metadata:
     primaryEnv: BOLNA_API_KEY
 ---
 
-# Bolna SIP Trunk (BYOT)
+# Connect a SIP Trunk
 
-Use any standards-compliant SIP trunk — Twilio Elastic SIP, Plivo Zentrunk, Telnyx, Vonage, Zadarma, DIDWW, or your own carrier — for both inbound and outbound calls handled by a Bolna agent.
+A SIP trunk lets Bolna agents make and take calls on the user's own carrier and numbers. The end state: a trunk whose health is `ready`, numbers that ring the right agent inbound, and agents that call out with a trunk number as caller ID.
 
-> **Beta.** SIP trunking requires enterprise access. Contact `enterprise@bolna.ai` if API calls return access errors before changing code.
+Use only the `/trunk` API and the `trunk` telephony provider. The `/sip-trunks` endpoints and the `sip-trunk` provider are Legacy SIP trunks: don't use them for new setups. To move an existing legacy trunk, follow [Migrate to SIP trunks](https://www.bolna.ai/docs/migrating-to-sip-trunks/overview).
 
-## Why use BYOT
+## Rules
 
-| Reason | Detail |
-|---|---|
-| Keep your existing carrier relationships | No porting, no parallel billing. |
-| Negotiated rates | Bolna doesn't markup your minutes. |
-| Number portability | Use the numbers you already own. |
-| Compliance / regional carriers | Required when local regulation mandates a specific carrier. |
+- Read Bolna's edge values (SIP domain, IPs, port, transports, RTP range) from `get_trunk_connection_details` every time. Never hard-code them.
+- Never ask for the carrier password in chat. The user sets it themselves, or passes it straight to the tool.
+- `delete_trunk` and `remove_number_from_trunk` stop live calls on those numbers: run them only when the user asks by name.
 
-## High-level flow
+## Tools
 
-```
-1. Provider portal:    Whitelist 13.200.45.61, set origination URI to sip.bolna.ai
-2. POST /sip-trunks/trunks                       → create trunk in Bolna
-3. POST /sip-trunks/trunks/{id}/numbers          → register your DIDs on the trunk
-4. PATCH /v2/agent/{id} telephony_provider=sip-trunk   (for outbound)
-5. POST /inbound/setup                           → link DID ↔ agent (for inbound)
-6. POST /call with from_phone_number = your DID  → outbound dial
-```
-
-## Step 0 — On your SIP provider's portal
-
-### Whitelist Bolna's IP
-
-```
-13.200.45.61
-```
-
-Add this to your provider's allowed IPs / ACL / trusted-IP list. Without it Bolna's outbound INVITE and RTP packets get dropped.
-
-For `ip-based` auth, this is also the IP your trunk identifies Bolna by.
-
-### Set the origination URI (for inbound)
-
-| Trunk transport | Origination URI |
-|---|---|
-| UDP or TCP | `sip:sip.bolna.ai:5060` |
-| TLS | `sip:sip.bolna.ai:5061;transport=tls` |
-
-If your provider only accepts an IP, use `sip:13.200.45.61:5060` for UDP/TCP. **TLS inbound requires the hostname** so the carrier can validate Bolna's TLS cert.
-
-Set this either per DID or on the trunk as a whole — depends on your provider.
-
-### Codecs
-
-G.711 **ulaw** by default. Allow at least `ulaw` (and ideally `alaw` too). Avoid G.729 and other compressed codecs.
-
-## Endpoints
-
-| Method | Path | Purpose |
+| Step | Bolna MCP tool | REST |
 |---|---|---|
-| `POST` | `/sip-trunks/trunks` | Create a trunk |
-| `GET` | `/sip-trunks/trunks` | List trunks |
-| `GET` | `/sip-trunks/trunks/{trunk_id}` | Get one trunk |
-| `PATCH` | `/sip-trunks/trunks/{trunk_id}` | Update a trunk |
-| `DELETE` | `/sip-trunks/trunks/{trunk_id}` | Delete a trunk |
-| `POST` | `/sip-trunks/trunks/{trunk_id}/numbers` | Add a DID |
-| `GET` | `/sip-trunks/trunks/{trunk_id}/numbers` | List DIDs |
-| `DELETE` | `/sip-trunks/trunks/{trunk_id}/numbers/{phone_number_id}` | Remove a DID |
-| `POST` | `/inbound/setup` | Map a DID's `phone_number_id` to an agent |
-| `POST` | `/inbound/unlink` | Unmap |
+| Bolna's edge values | `get_trunk_connection_details` | `GET /trunk/pop` |
+| Create, read, change | `create_trunk`, `get_trunk`, `list_trunks`, `update_trunk` | `POST`, `GET`, `PATCH /trunk/trunks[/{id}]` |
+| Inbound: carrier IPs | `add_trunk_carrier_ip`, `remove_trunk_carrier_ip` | `/trunk/trunks/{id}/ip-acls` |
+| Outbound: gateways | `add_trunk_gateway`, `remove_trunk_gateway` | `/trunk/trunks/{id}/gateways` |
+| Numbers | `add_number_to_trunk`, `remove_number_from_trunk` | `/trunk/trunks/{id}/numbers` |
+| Inbound agent per number | `assign_trunk_number_agent` | `PATCH /trunk/numbers/{number_id}` |
+| Agent on the trunk | `update_agent` with `telephony_provider: "trunk"` | `PATCH /v2/agent/{agent_id}` |
+| Echo tests, no agent | `start_trunk_test_call`, `get_trunk_test_call`, `arm_trunk_inbound_test`, `get_trunk_inbound_test`, `disarm_trunk_inbound_test` | |
+| Recent calls with SIP codes | `list_trunk_calls` | `GET /trunk/trunks/{id}/calls` |
 
-All paths are under `https://api.bolna.ai`. Auth: `Authorization: Bearer $BOLNA_API_KEY`.
+Every `/trunk` write returns `200`, including creates. Unknown fields in a body return `422`.
 
-## Worked example: Twilio Elastic SIP (userpass)
+## Step 1: Gather
 
-```bash
-curl -X POST https://api.bolna.ai/sip-trunks/trunks \
-  -H "Authorization: Bearer $BOLNA_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "Twilio Production",
-    "provider": "twilio",
-    "description": "Main Twilio Elastic SIP trunk",
-    "auth_type": "userpass",
-    "auth_username": "<your-sip-username>",
-    "auth_password": "<your-sip-password>",
-    "gateways": [
-      { "gateway_address": "your-trunk.pstn.twilio.com", "port": 5060, "priority": 1 }
-    ],
-    "transport": "transport-udp",
-    "allow": "ulaw,alaw",
-    "disallow": "all",
-    "inbound_enabled": true,
-    "outbound_leading_plus_enabled": true
-  }'
-```
+Ask in one message:
 
-Response includes the trunk `id`. **Save it.**
+- Carrier, and whether the trunk is for inbound, outbound or both.
+- Inbound: the carrier's signalling IPs (public IPv4 or CIDR no broader than `/16`, up to 32).
+- Outbound: the carrier's SIP host (IPv4 or DNS name) and port, and whether it authenticates by IP or with a username and password.
+- The numbers, in E.164, and how the carrier sends the called number (with `+`, digits only, or a national format).
+- Which agent answers each number, and which agents call out.
 
-## Worked example: Plivo Zentrunk (ip-based)
+Carrier-specific steps are in the [carrier guides](https://www.bolna.ai/docs/sip-trunking/carriers).
 
-```bash
-curl -X POST https://api.bolna.ai/sip-trunks/trunks \
-  -H "Authorization: Bearer $BOLNA_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "Plivo Zentrunk",
-    "provider": "plivo",
-    "auth_type": "ip-based",
-    "gateways": [
-      { "gateway_address": "21467306465797919.zt.plivo.com", "port": 5060, "priority": 1 }
-    ],
-    "ip_identifiers": [
-      { "ip_address": "15.207.90.192/31" },
-      { "ip_address": "204.89.151.128/27" },
-      { "ip_address": "13.52.9.0/25" }
-    ],
-    "transport": "transport-udp",
-    "inbound_enabled": true
-  }'
-```
+## Step 2: Create the trunk
 
-`ip_identifiers` are the carrier's egress IPs. Plivo, Telnyx, and others publish these.
+`create_trunk` with a `name`. Defaults: transport `udp`, codecs `PCMU,PCMA`, 10 channels. Transport is `udp` or `tcp` only; `tls` is rejected. Codecs are a subset of `PCMU` and `PCMA`. Set `auth_username` and `auth_password` only if the carrier challenges outbound calls, and set both together.
 
-## Worked example: TLS + SDES (encrypted media)
+Then add, as needed:
 
-For carriers that support encrypted signaling and media:
+- **Inbound:** each carrier IP with `add_trunk_carrier_ip`. With no carrier IPs, Bolna refuses every inbound call with SIP `403`.
+- **Outbound:** each gateway with `add_trunk_gateway` (`host`, `port` default `5060`, `priority`, lowest tried first; up to 8). Set `outbound_leading_plus_enabled` on the trunk if the carrier expects `+` on dialled numbers.
 
-```bash
-curl -X POST https://api.bolna.ai/sip-trunks/trunks \
-  -H "Authorization: Bearer $BOLNA_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "Twilio Production (encrypted)",
-    "provider": "twilio",
-    "auth_type": "userpass",
-    "auth_username": "<u>",
-    "auth_password": "<p>",
-    "gateways": [
-      { "gateway_address": "your-trunk.pstn.twilio.com", "port": 5061, "priority": 1 }
-    ],
-    "transport": "transport-tls",
-    "media_encryption": "sdes",
-    "media_encryption_optimistic": false,
-    "inbound_enabled": true
-  }'
-```
+## Step 3: Add numbers
 
-| Knob | What it does |
-|---|---|
-| `transport: "transport-tls"` | Encrypted SIP signaling. Port `5061`. |
-| `media_encryption: "sdes"` | SRTP with keys exchanged in SDP. **Requires TLS transport.** |
-| `media_encryption_optimistic: true` | Fallback to plain RTP if carrier doesn't offer crypto. Useful for testing. |
+`add_number_to_trunk` with `e164` (`^\+[1-9]\d{6,14}$`) and `destination_key`: the called number as the carrier puts it in the Request-URI, without the `+`. It defaults to the number's digits; set it when the carrier sends a national format. A number can be live on only one trunk: a duplicate returns `409 number_taken`.
 
-Your carrier must have SDES/SRTP enabled on its end too — if not, the SIP call sets up but media never establishes (silent call).
+## Step 4: Configure the carrier
 
-## Add DID numbers to the trunk
+Call `get_trunk_connection_details` and give the user the values to set at the carrier:
 
-```bash
-curl -X POST "https://api.bolna.ai/sip-trunks/trunks/$TRUNK_ID/numbers" \
-  -H "Authorization: Bearer $BOLNA_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "phone_number": "919876543210",
-    "name": "Mumbai Support Line"
-  }'
-```
+- **Inbound (origination):** send calls to Bolna's SIP domain and port, over a transport the edge lists; E.164 numbers; `PCMU`/`PCMA`; DTMF as RFC 2833. Assign the numbers to this origination trunk at the carrier.
+- **Outbound (termination):** allowlist every Bolna signalling IP returned, and allow RTP on the returned port range in both directions.
 
-Response contains a `phone_number_id` — this is the ID you use for inbound mapping. **Save it.** Bolna stores the number string verbatim; inbound matching is `+`-tolerant on lookup but be consistent.
+## Step 5: Wire agents
 
-## Outbound calls from your trunk
+- **Inbound:** `assign_trunk_number_agent` per number, or set `default_inbound_agent_id` on the trunk. A call goes to the number's agent, else the trunk's default, else it is refused with SIP `404`.
+- **Outbound:** `update_agent` with `agent_config.telephony_provider: "trunk"`. Every `start_outbound_call` from that agent must pass a trunk number as `from_phone_number`. A number that isn't on an active, outbound-enabled trunk fails the call with `Calling from_number is not on an outbound-enabled trunk.`
 
-Patch the agent so Bolna routes via your trunk:
+## Step 6: Verify
 
-```bash
-curl -X PATCH "https://api.bolna.ai/v2/agent/$AGENT_ID" \
-  -H "Authorization: Bearer $BOLNA_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"agent_config":{"telephony_provider":"sip-trunk"}}'
-```
-
-Then place the call as normal — `from_phone_number` must be a DID registered on your trunk:
-
-```bash
-curl -X POST https://api.bolna.ai/call \
-  -H "Authorization: Bearer $BOLNA_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "agent_id": "'$AGENT_ID'",
-    "recipient_phone_number": "+918800001234",
-    "from_phone_number": "+919876543210"
-  }'
-```
-
-## Inbound calls to your trunk
-
-After registering the DID, map it to an agent:
-
-```bash
-curl -X POST https://api.bolna.ai/inbound/setup \
-  -H "Authorization: Bearer $BOLNA_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "agent_id": "'$AGENT_ID'",
-    "phone_number_id": "'$PHONE_NUMBER_ID'"
-  }'
-```
-
-Bolna automatically sets the agent's audio format to `ulaw` to match Asterisk's requirements for SIP-routed calls.
-
-**One number, one agent.** Re-mapping a DID to a new agent automatically unmaps it from the previous one. To detach without re-mapping, use `POST /inbound/unlink` with the same body.
-
-## Create-trunk field reference
-
-| Field | Type | Required | Default | Notes |
-|---|---|---|---|---|
-| `name` | string | Yes | — | Unique per account. |
-| `provider` | string | Yes | — | `twilio`, `plivo`, `telnyx`, `vonage`, `custom`, etc. |
-| `description` | string | No | `null` | Internal. |
-| `auth_type` | string | Yes | — | `userpass` or `ip-based`. |
-| `auth_username` / `auth_password` | string | Conditional | — | Required when `auth_type == "userpass"`. |
-| `gateways[]` | array | Yes | — | One or more `{gateway_address, port, priority}`. |
-| `ip_identifiers[]` | array | Conditional | `[]` | Required when `auth_type == "ip-based"`. List of `{ip_address}`. |
-| `allow` | string | No | `"ulaw,alaw"` | CSV codecs. Always include `ulaw`. |
-| `disallow` | string | No | `"all"` | CSV codecs. |
-| `transport` | enum | No | `"transport-udp"` | `transport-udp`, `transport-tcp`, `transport-tls`. |
-| `media_encryption` | enum | No | `"no"` | `no` or `sdes`. **`sdes` requires `transport-tls`.** |
-| `media_encryption_optimistic` | bool | No | `false` | Falls back to clear RTP if carrier doesn't offer crypto. |
-| `inbound_enabled` | bool | No | `false` | Turn on for incoming calls. |
-| `outbound_leading_plus_enabled` | bool | No | `true` | Prepend `+` on outbound dials. Some carriers reject `+`. |
-| `direct_media` | bool | No | `false` | Keep `false`. |
-| `rtp_symmetric` | bool | No | `true` | Required for NAT. |
-| `force_rport` | bool | No | `true` | Required for NAT. |
-| `qualify_frequency` | int | No | `60` | SIP OPTIONS ping seconds; `0` disables. |
-| `phone_numbers[]` | array | No | `[]` | Optional initial DIDs at create time. |
+1. **Echo tests, no agent and no Bolna charge:** `start_trunk_test_call` to the user's phone, then `get_trunk_test_call`; for inbound, `arm_trunk_inbound_test`, have the user dial a trunk number within 5 minutes, then `get_trunk_inbound_test`. Up to 5 tests per trunk every 10 minutes.
+2. **Agent calls:** one inbound call to each number and one `start_outbound_call`. Read them with `list_trunk_calls` and `debug-bolna-calls`.
+3. `get_trunk`: health moves from `waiting_for_carrier` to `ready` after real traffic.
 
 ## Troubleshooting
 
-### Inbound call connects but one-way / no audio
-
-Most common cause: **SRTP mismatch** between Bolna and carrier.
-
-- Carrier has SRTP disabled but `media_encryption: "sdes"` on Bolna → set `media_encryption: "no"`, or align the carrier.
-- Quick test: `media_encryption_optimistic: true` falls back to clear RTP.
-- Skip encryption entirely until call setup works: `transport-udp` + `media_encryption: "no"`.
-
-### `422 media_encryption='sdes' requires transport='transport-tls'`
-
-SDES keys travel inside SDP and need encrypted signaling. Either:
-
-- Switch `transport` to `transport-tls` (and `port: 5061` on gateways), or
-- Set `media_encryption: "no"`.
-
-### Outbound INVITE rings forever / silently fails on one carrier
-
-UDP fragmentation. The carrier puts big headers on the INVITE (long `Diversion`, multiple `Route`, `P-Asserted-Identity`) and the UDP packet exceeds MTU.
-
-Fix: `transport: "transport-tcp"`. You don't need TLS — TCP alone avoids the fragmentation.
-
-### No inbound calls arrive at all
-
-Walk these in order:
-
-1. Origination URI on the carrier set to `sip:sip.bolna.ai:5060` (or `:5061;transport=tls`)?
-2. DID added to the trunk via `POST /sip-trunks/trunks/{id}/numbers`?
-3. `inbound_enabled: true` on the trunk?
-4. DID mapped to an agent via `POST /inbound/setup`?
-5. Bolna IP `13.200.45.61` whitelisted on the carrier?
-6. INVITE's `Request-URI` or `To` header matches your stored number format (with/without `+`)?
-
-### `from_phone_number` rejected on outbound
-
-- `from_phone_number` must be a DID registered on the trunk (`/sip-trunks/trunks/{id}/numbers`).
-- Agent's `telephony_provider` must be patched to `sip-trunk`.
-- `is_active: true` on the trunk.
-- Some carriers reject leading `+` on dialed numbers — flip `outbound_leading_plus_enabled` to match.
-
-### Authentication fails on `userpass`
-
-Re-check the SIP creds in your carrier's portal — they're separate from your account creds. Twilio Elastic SIP uses a "Credential List" specifically for SIP REGISTER auth.
-
-## Safety
-
-Deleting a trunk removes its gateways, IP identifiers, and number mappings in cascade. Active inbound and outbound stops working immediately. Always confirm with the user before `DELETE /sip-trunks/trunks/{id}`.
-
-## Going deeper
-
-| File | Contents |
+| Symptom | Check |
 |---|---|
-| `references/twilio-elastic.md` | End-to-end Twilio Elastic SIP setup with the exact carrier-side screens. |
-| `references/plivo-zentrunk.md` | Plivo Zentrunk setup including ip_identifiers. |
-| `scripts/create_sip_trunk.py` | Wraps `POST /sip-trunks/trunks`. |
-| `scripts/add_trunk_number.py` | Wraps `POST /sip-trunks/trunks/{id}/numbers`. |
-| `scripts/diagnose_trunk.py` | Reads back the trunk + numbers + active mappings for triage. |
+| Inbound refused with `403` | The carrier's source IP isn't on the trunk's carrier IPs, or the trunk is inactive or inbound is off |
+| Inbound refused with `404` | No agent on the number and no `default_inbound_agent_id`, or the called number matches neither `e164` nor `destination_key` |
+| Outbound fails at once | Agent not on `trunk`, or `from_phone_number` isn't on an outbound-enabled trunk |
+| Outbound `401`/`407` | Carrier wants credentials: set `auth_username` and `auth_password` together |
+| Connects, no audio | RTP blocked: allow the RTP range from `get_trunk_connection_details` both ways; turn off carrier silence suppression (Bolna hangs up after 60 s without RTP) |
+| Keypad ignored | Carrier must send DTMF as RFC 2833 |
+
+The SIP codes and causes are in [SIP trunk troubleshooting](https://www.bolna.ai/docs/sip-trunking/troubleshooting).
 
 ## See also
 
-- `setup-inbound` — DID-to-agent mapping (covers Bolna-hosted and SIP-trunk DIDs the same way).
-- `make-call` — outbound API; works identically once `telephony_provider` is `sip-trunk`.
-- `manage-phone-numbers` — Bolna-hosted DIDs (alternative to BYOT).
-- `https://raw.githubusercontent.com/bolna-ai/skills/main/references/india-compliance.md` — DLT requirements still apply to your numbers, even on your own trunk.
+- `debug-bolna-calls`: a trunk call that connected but went wrong.
+- `audit-agent`: checks a `trunk` agent has a trunk number.
+- `manage-phone-numbers`, `setup-inbound`: numbers bought through Bolna instead.
+- Docs: [SIP trunks](https://www.bolna.ai/docs/sip-trunking/overview), [SIP trunks API](https://www.bolna.ai/docs/api-reference/trunks/overview).

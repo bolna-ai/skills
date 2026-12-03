@@ -30,7 +30,7 @@ Both: `Authorization: Bearer $BOLNA_API_KEY`, `Content-Type: application/json`.
 |---|---|
 | Bolna-hosted (purchased on dashboard) | `GET /phone-numbers/all` — see `manage-phone-numbers` |
 | Connected provider (your Twilio, Plivo, Vobiz, Exotel) | Returned when you list phone numbers after connecting the provider |
-| Your own SIP trunk (BYOT) | Returned from `POST /sip-trunks/trunks/{id}/numbers` — see `setup-sip-trunk` |
+| Your own SIP trunk (BYOT) | Added with `POST /trunk/trunks/{id}/numbers`, agent assigned per number — see `setup-sip-trunk` |
 
 Whatever the source, the mapping flow is identical.
 

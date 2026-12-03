@@ -256,3 +256,5 @@ Read `references/transcript-workflow.md`. The short version:
 - `references/reusable-flows.md` — the date/time callback scheduling block (used identically across CureFoods, upGrad, Porter), the scored-interview evaluation pattern (CureFoods), and the "Answering User Questions" gateway pattern (ADDA, Porter).
 - `references/transcript-workflow.md` — how to diagnose a transcript and map failures back to prompt sections.
 - `references/multilingual.md` — authoring prompts for `multilingual_config` agents (one agent, multiple language entries each with its own STT/TTS and full Section 1..N prompt).
+- `agent-from-brief` — the guided flow that uses this format to build and create a whole agent from a brief.
+- `test-agent` — call the agent and fix the prompt one change at a time.

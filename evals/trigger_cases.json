@@ -37,7 +37,10 @@
       "Build a Bolna workflow from this spec",
       "Turn this Notion PRD into a workflow",
       "Create a calling workflow with retries and a call window",
-      "Make a workflow that calls my leads and retries twice if they don't pick up"
+      "Make a workflow that calls my leads and retries twice if they don't pick up",
+      "Call new leads; if interested send WhatsApp, else retry tomorrow. Build it",
+      "Turn this business process into a workflow",
+      "Here's our process in plain text, make a workflow"
     ]
   },
   {
@@ -69,7 +72,10 @@
     "queries": [
       "My Bolna call has long pauses",
       "Why did this execution fail?",
-      "The webhook didn't arrive after a call"
+      "The webhook didn't arrive after a call",
+      "Why did execution e7c1a2b3 hang up early?",
+      "Debug this execution ID",
+      "Read the debug bundle for this call and tell me what went wrong"
     ]
   },
   {
@@ -79,6 +85,59 @@
       "Move our Vapi assistants, squads, and SIP trunks to Bolna",
       "Convert this LiveKit Agents Python repo to Bolna",
       "Migrate our Pipecat voice pipeline and flows to Bolna"
+    ]
+  },
+  {
+    "skill": "agent-from-brief",
+    "queries": [
+      "Build me an agent that calls new leads in Hindi and books a demo",
+      "I want a voice bot for appointment reminders, can you set it up end to end",
+      "Turn this brief into a live Bolna agent",
+      "Create an agent from my description of the use case"
+    ]
+  },
+  {
+    "skill": "audit-agent",
+    "queries": [
+      "Audit my agent's config before go-live",
+      "Health check this agent: are the timeouts and telephony right?",
+      "Review my agent configuration for missing webhook or dispositions",
+      "Sanity-check my collections agent"
+    ]
+  },
+  {
+    "skill": "build-integration",
+    "queries": [
+      "Here's our OpenAPI spec, let the agent call these endpoints",
+      "Generate Bolna custom functions from this Swagger file",
+      "Build a webhook receiver for Bolna call results from our API spec",
+      "Turn this Postman collection into agent tools"
+    ]
+  },
+  {
+    "skill": "test-agent",
+    "queries": [
+      "Test my agent with a call to my phone and improve it",
+      "QA the agent before calling customers",
+      "Tune my agent: call, review, fix, repeat",
+      "Run the awkward cases against my agent"
+    ]
+  },
+  {
+    "skill": "launch-workflow-campaign",
+    "queries": [
+      "Run my published workflow over leads.csv",
+      "Launch a workflow campaign and monitor it",
+      "Pause the workflow campaign",
+      "Upload contacts to a workflow campaign and start it tomorrow"
+    ]
+  },
+  {
+    "skill": "setup-sip-trunk",
+    "queries": [
+      "Connect my carrier with a SIP trunk",
+      "Move my legacy sip-trunks setup to the new trunk API",
+      "Run an echo test call on my trunk"
     ]
   }
 ]

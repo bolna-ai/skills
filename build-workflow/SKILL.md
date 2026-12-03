@@ -1,6 +1,6 @@
 ---
 name: build-workflow
-description: "Build a Bolna workflow from anything from a one-line ask to a full spec with an SOP: fill safe defaults, ask only what can't be guessed, write the definition, then save, validate and fix it until it is clean, and publish only after the user agrees. Use when the user wants a Bolna workflow or calling journey built: who to call, retries, call windows, routing on call outcomes or extractions, APIs, WhatsApp, follow-ups, whether they give one line, a description, a PRD or Notion spec."
+description: "Build a Bolna workflow from anything from a one-line ask or a business process written in plain text to a full spec with an SOP: fill safe defaults, ask only what can't be guessed, write the definition, then save, validate and fix it until it is clean, and publish only after the user agrees. Use when the user wants a Bolna workflow or calling journey built: who to call, retries, call windows, routing on call outcomes or extractions, APIs, WhatsApp, follow-ups, whether they give one line, a process in their own words (\"call new leads, if interested send WhatsApp, else retry tomorrow\"), a PRD or Notion spec."
 license: MIT
 compatibility: Requires internet access and a Bolna API key (BOLNA_API_KEY). Works with the Bolna MCP server's workflow tools or the equivalent REST endpoints.
 metadata:
@@ -48,6 +48,7 @@ Every REST call takes `Authorization: Bearer $BOLNA_API_KEY`.
 Build from whatever the user brings: a one-line ask ("call my new leads and retry twice if they don't pick up"), a paragraph, or a full spec. Never require a spec or an SOP, and never send the template to someone who asked for something simple.
 
 - **A short ask:** fill every gap with the defaults below and build. Ask only what no default can answer. [references/examples.md](references/examples.md) has three one-line asks built and validated.
+- **A business process in plain text** ("call new leads; if they're interested send the brochure on WhatsApp, if not retry tomorrow at 10; stop after three tries"): split it into steps, and give each step a trigger, an action and an outcome. Map each one to a section of [references/spec-template.md](references/spec-template.md): who is called is input mapping, "if interested" is routing on an extraction, "retry tomorrow at 10" is a retry with a daily window, "send WhatsApp" is a post-call action. Then treat it like a spec. Play the steps back to the user in Step 3 as a numbered list in their words, so they can catch a misread branch.
 - **A spec:** check it against the sections in [references/spec-template.md](references/spec-template.md) (goal and scope, input mapping, state variables, start and daily window, pre-call checks, routing, post-call actions, end of day, API notes). A missing section gets a default when one is safe, and a question when a guess could break a path.
 - **An SOP or code of conduct** (calling hours, attempt caps, gaps between calls, what the agent must never say), when the user has one or mentions one: it binds the workflow as much as the ask does.
 
@@ -138,10 +139,12 @@ Tell the user, in plain words:
 - Which SOP rules only the agents' prompts can enforce, and which agents.
 - The workflow id.
 
-Publish with `publish_workflow` only after the user agrees. The response carries the new `version`. Publishing an unchanged draft returns `409 already_published`. Runs use the latest published version.
+Publish with `publish_workflow` only after the user agrees. The response carries the new `version`. Publishing an unchanged draft returns `409 already_published`. Runs use the latest published version. To call a list of contacts through it, hand over to `launch-workflow-campaign`.
 
 ## See also
 
+- `launch-workflow-campaign`: run the published workflow over a contact list.
+- `agent-from-brief`: build the agent a workflow node calls, when none fits.
 - `migrate-call-to-workflow`: move code that calls `POST /call` onto a workflow.
 - `bolna-extraction-designer`: design the extractions a workflow branches on.
 - `bolna-graph-agents`: when the routing belongs inside the call, not between calls.
