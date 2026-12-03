@@ -126,7 +126,7 @@ Combine with an upstream expression edge for fast routing (working hours, retry 
 `transfer_call` doesn't currently return rich error info back to the agent. To handle "destination didn't answer" gracefully:
 
 - Provide a **fallback prompt branch** that captures voicemail / callback info before transferring, so if the bridge fails the agent has already taken the lead.
-- Or set `task_config.hangup_after_LLMCall: true` after the transfer fires so the conversation ends cleanly on Bolna's side regardless of bridge outcome.
+- Or set `task_config.hangup_after_LLMCall: true` with a `call_cancellation_prompt` that ends the call once the transfer has fired, so the conversation ends cleanly on Bolna's side regardless of bridge outcome.
 
 ## Conversation example
 

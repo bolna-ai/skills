@@ -93,7 +93,7 @@ For graph agents, prefer `repeat_after_silence_seconds` on individual nodes plus
 
 Two likely settings:
 
-- `task_config.hangup_after_LLMCall: true` — call ends immediately after the agent's first response. Use only for one-shot announcements.
+- `task_config.hangup_after_LLMCall` with `call_cancellation_prompt` — when `true`, an LLM check after each agent turn ends the call once the prompt's condition is met. `false` means the agent never hangs up on its own (silence and max-duration limits still apply).
 - `task_config.call_terminate` — hard duration cap in seconds. Default `300` (5 min). Bump for longer use cases.
 - LLM-prompted hangup in the system prompt ("if the user says goodbye, hang up"). Loosen the trigger if it's firing too eagerly.
 

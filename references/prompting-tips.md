@@ -42,7 +42,7 @@ Two ways the agent can hang up:
 - `task_config.hangup_after_silence` (seconds of user silence — default 10s, raise for thoughtful audiences, lower for IVR-style flows).
 - LLM-prompted hangup: include a clear instruction. `"If the user says goodbye, thank you and end the call, hang up. Do not keep talking after that."`
 
-If `hangup_after_LLMCall: true`, the call ends right after the agent's first response — useful for one-shot announcements.
+If `hangup_after_LLMCall: true`, an LLM check after each agent turn decides whether the conversation is over and hangs up. `call_cancellation_prompt` sets that check's instructions (a built-in default is used when it's empty). Say in it exactly when the call should end, e.g. after the closing line.
 
 ## Indian-language and multilingual prompts
 

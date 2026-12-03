@@ -28,7 +28,8 @@ Extended symptom → cause → fix table. Use as a checklist when triaging.
 |---|---|---|
 | Call hangs up after user silence | `hangup_after_silence` (default `10s`) | Raise for thoughtful audiences; lower for IVR-like flows |
 | Call hangs up unexpectedly mid-conversation | `call_terminate` hit, or LLM-prompted hangup | Raise `call_terminate`; loosen hangup phrasing in system prompt |
-| Agent says one line and ends call | `hangup_after_LLMCall: true` | Set to `false` unless this is a one-shot announcement agent |
+| Agent ends the call too early | `hangup_after_LLMCall: true` with a loose `call_cancellation_prompt` | Tighten `call_cancellation_prompt` to name the exact end condition |
+| Agent says goodbye but keeps talking; caller has to hang up | `hangup_after_LLMCall: false` | Set it to `true` with a `call_cancellation_prompt` such as "End the call after the closing line or when the user says goodbye" |
 | Call ends immediately after agent's first sentence | Empty user turn registers as conversation end | Adjust `endpointing` and ensure prompt asks an opening question to anchor the user |
 | Voicemail picked up but no message | `voicemail` detection disabled, or message not configured | Enable `voicemail` in `task_config`, configure the agent's voicemail prompt |
 
