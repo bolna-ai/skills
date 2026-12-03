@@ -20,8 +20,10 @@ Use only the `/trunk` API and the `trunk` telephony provider. The `/sip-trunks` 
 ## Rules
 
 - Read Bolna's edge values (SIP domain, IPs, port, transports, RTP range) from `get_trunk_connection_details` every time. Never hard-code them.
-- Never ask for the carrier password in chat. The user sets it themselves, or passes it straight to the tool.
+- Never ask for the carrier password in chat or accept it there. The user sets it themselves in the dashboard or at the carrier.
 - `delete_trunk` and `remove_number_from_trunk` stop live calls on those numbers: run them only when the user asks by name.
+- Place a test call (`start_trunk_test_call`, `start_outbound_call`) only to a number the user gives you for testing, and only after they say go. Never call customer numbers from this skill.
+- Switching an agent to `telephony_provider: "trunk"` changes how its live calls are placed: say which agent it is and get a yes first.
 
 ## Tools
 

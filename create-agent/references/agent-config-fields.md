@@ -77,4 +77,4 @@ Use `calling_guardrails.call_start_hour` and `calling_guardrails.call_end_hour` 
 - Keep phone numbers in E.164 format.
 - Keep `agent_prompts.task_1` aligned with the first task.
 - If using knowledge bases, create the KB first and wait until it is processed.
-- If using SIP trunking, patch `telephony_provider: sip-trunk` before mapping numbers.
+- If using SIP trunking, patch `telephony_provider: trunk` and assign the agent to a trunk number (see `setup-sip-trunk`). `sip-trunk` is the Legacy provider.

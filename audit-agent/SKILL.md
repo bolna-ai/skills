@@ -37,8 +37,8 @@ Run every check. Each one is **pass**, **warn** (works, but risky) or **fail** (
 
 | # | Check | Field | Fail | Warn |
 |---|---|---|---|---|
-| 1 | Silence hangup | `task_config.hangup_after_silence` | `0` on an agent with no other way to end a silent call | Unset (the default, 20 s, applies), or over 30 s |
-| 2 | Maximum call length | `task_config.call_terminate` | | Unset (the default, 90 s, may cut real calls), or over 900 s |
+| 1 | Silence hangup | `task_config.hangup_after_silence` | `0` on an agent with no other way to end a silent call | Over 30 s, or under 5 s (an unset value is the default, 10 s) |
+| 2 | Maximum call length | `task_config.call_terminate` | | Over 900 s, or under 120 s (an unset value is the default, 300 s) |
 | 3 | Telephony matches the number | `tools_config.input.provider`, `tools_config.output.provider` | Differs from the `telephony_provider` of the number the agent calls from or answers on | `input` and `output` differ |
 | 4 | Trunk agent has a trunk number | provider `trunk` | No number on an active trunk in `list_trunks` | Number exists but the trunk isn't `ready` |
 | 5 | Legacy SIP | provider `sip-trunk` | | Uses Legacy SIP trunks: move to `trunk` with `setup-sip-trunk` |
@@ -46,7 +46,7 @@ Run every check. Each one is **pass**, **warn** (works, but risky) or **fail** (
 | 7 | Dispositions | `list_dispositions` | | None on the agent: outcomes aren't captured as data. Use `create-disposition` or `bolna-extraction-designer` |
 | 8 | Welcome message | `agent_config.agent_welcome_message` | | Empty on an outbound agent: the caller hears silence first |
 | 9 | Prompt variables | `list_agent_variables` | A user-defined variable in the welcome message that recent calls never passed (check `user_data` on `list_agent_executions`; with no evidence, warn instead) | Any user-defined variable: list them, since every call must pass them in `user_data` |
-| 10 | Prompt language | prompt script vs `tools_config.transcriber.language` | Prompt in Devanagari with an English-only transcriber, or the reverse | Hindi written in Latin script for a Hindi voice |
+| 10 | Prompt language | prompt script vs `tools_config.transcriber.language` | Prompt in Devanagari with an English-only transcriber | Hindi written in Latin script for a Hindi voice, or a Latin-script prompt with a Hindi-only transcriber on an agent that isn't multilingual |
 | 11 | Interruption | `task_config.number_of_words_for_interruption` | | `0` or over 6 |
 | 12 | Endpointing | `tools_config.transcriber.endpointing` | | Under 100 ms or over 1000 ms |
 | 13 | Providers connected | LLM, transcriber and voice providers | A provider that needs the user's own key and is missing from `list_providers` | |
@@ -63,9 +63,9 @@ Lead with one line: counts of fail, warn and pass. Then only the fails and warns
 | Result | Check | Evidence | Fix |
 |---|---|---|---|
 | fail | Telephony matches the number | Agent on `plivo`, number `+9180...` is `twilio` | Set `telephony_provider: "twilio"` |
-| warn | Silence hangup | `hangup_after_silence` unset | Set `task_config.hangup_after_silence: 10` |
+| warn | Silence hangup | `hangup_after_silence` is 45 | Set `task_config.hangup_after_silence: 20` |
 
-Evidence is the value you read, never a guess. For check 16, give the counts.
+Evidence is the value you read, never a guess. For check 16, give the counts. Never print secrets: show `webhook_url` without its query string and tool `headers` without their values.
 
 ## Fix on request
 

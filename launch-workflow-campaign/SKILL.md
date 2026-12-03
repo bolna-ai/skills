@@ -19,7 +19,7 @@ To run one agent over a CSV with no workflow, use `create-batch` instead. To bui
 
 ## Rules
 
-- Start or schedule only after the user confirms the count of contacts and the time. A started campaign places real calls.
+- Start only after the user confirms the count of contacts. For a scheduled campaign, confirm the time before creating it and tell the user it will call everyone uploaded by then: pick a time far enough ahead to review the count (Step 4), and `pause_workflow_campaign` if the count is wrong. A running or scheduled campaign places real calls.
 - Abort only when the user asks for it by name: it is permanent, and an aborted campaign can't be resumed.
 - Never invent contact data or fill a missing phone number.
 
@@ -68,7 +68,7 @@ Then `get_workflow_campaign` and confirm the count of pending entries.
 Show the user: workflow and version, number of pending entries, and when it starts. On a yes:
 
 - **Now:** `start_workflow_campaign`.
-- **Later:** it was scheduled in Step 1 and starts on its own; confirm the time with the user and don't call `start_workflow_campaign`. If the user only now asks for a later time on a draft that already has entries, don't start it by hand at that time (that depends on this session still running). Create a new campaign with `scheduled_at` and the same pinned `version`, re-upload the validated entries, then delete the old draft only after the user agrees.
+- **Later:** it was scheduled in Step 1 and starts on its own. Show the count and the time now, before that time arrives; if the user wants a change, `pause_workflow_campaign` first. Don't call `start_workflow_campaign`. If the user only now asks for a later time on a draft that already has entries, don't start it by hand at that time (that depends on this session still running). Create a new campaign with `scheduled_at` and the same pinned `version`, re-upload the validated entries, then delete the old draft only after the user agrees.
 
 Entries can still be added while the campaign is `scheduled` or `running`.
 

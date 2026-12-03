@@ -100,10 +100,10 @@ Add a pre-call webhook (`pre_call_webhook_param`, optionally `pre_call_webhook_u
 
 Generate it only when there is a proxy operation or the user wants call results. Start from [references/receiver.md](references/receiver.md) and keep these behaviours:
 
-- **Allowlist plus a secret** on every route. Check Bolna's source IPs `13.203.39.153`, `13.126.9.249` and `13.202.133.53`, and also a receiver-specific secret: those IPs are shared by all Bolna customers, so another account could otherwise call your routes. Send the secret in a `headers` entry of each function, and as `?token=` on the webhook URL. Behind a proxy, count `X-Forwarded-For` from the right by the number of proxies you control; never trust the leftmost entry.
+- **A receiver-specific secret on every route.** Bolna's IPs are shared by all Bolna customers, so another account could otherwise call your routes. Send it in a `headers` entry of each function, and as `?token=` on the webhook URL. On the webhook route also check Bolna's documented webhook IPs `13.203.39.153`, `13.126.9.249` and `13.202.133.53`; the tool routes don't, because Bolna doesn't document where function calls come from. Behind a proxy, count `X-Forwarded-For` from the right by the number of proxies you control; never trust the leftmost entry.
 - **Validate arguments** that go into a URL: check the type, allow only the characters your IDs use (never `.`, `/`, `?` or `#`) and reject the rest before calling the real API.
 - **Proxy routes** call the real API with credentials from environment variables, fill path parameters, and return a short, flat JSON the LLM can read aloud. Return within 10 seconds; on an upstream error return a 200 with a plain message the agent can say.
-- **Webhook route** returns `2xx` at once and processes in the background. It dedupes on `(id, status)`: one call sends several events. It treats `completed` as final; at `call-disconnected`, duration, cost, recording and extraction are not filled yet.
+- **Webhook route** returns `2xx` at once and processes in the background. It dedupes on `(id, status)`: one call sends several events. It acts only on terminal statuses (`completed`, `no-answer`, `busy`, `failed`, ...) and ignores the rest; at `call-disconnected`, duration, cost, recording and extraction are not filled yet.
 - No secret in code: every token comes from the environment.
 
 ## Step 4: Attach to the agent (on confirm)
@@ -114,10 +114,10 @@ Show the user the functions and where they go: `agent_config.tasks[0].tools_conf
 
 1. `get_agent` and keep the whole config.
 2. Merge the new `tools` and `tools_params` into the existing `api_tools`. Never drop functions already there; ask on a name clash.
-3. Send the full config with `PUT /v2/agent/{agent_id}`, or have the user paste the functions into the agent's Tools tab in the dashboard.
+3. Never put the real receiver secret in a config you send, and never ask the user to paste it in chat. Send the functions with `<RECEIVER_SECRET>` as a placeholder in `headers` through `PUT /v2/agent/{agent_id}`, or have the user paste the functions into the agent's Tools tab and type the real value there. The same goes for the `?token=` on the webhook URL: have the user set the final URL in the dashboard.
 4. `get_agent` again and confirm every name is in both `tools` and `tools_params`.
 
-If the receiver is also the agent's webhook, set it with `update_agent` (`agent_config.webhook_url`).
+If the receiver is also the agent's webhook, the user sets the URL with its `?token=` in the dashboard. Don't echo the secret back: when you read an agent, show `webhook_url` and `tools_params.headers` with query strings and header values redacted.
 
 ## Step 5: Test
 

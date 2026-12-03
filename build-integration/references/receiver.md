@@ -1,18 +1,21 @@
 # Receiver templates
 
-One small service with two jobs: proxy routes the agent calls during a call (`POST /tools/<name>`), and the webhook route Bolna posts call results to (`POST /bolna/webhook`). Adapt the proxy routes to the chosen operations; keep the allowlist, idempotency and timeouts.
+One small service with two jobs: proxy routes the agent calls during a call (`POST /tools/<name>`), and the webhook route Bolna posts call results to (`POST /bolna/webhook`). Adapt the proxy routes to the chosen operations; keep the secret check, the webhook IP allowlist, webhook dedupe and the timeouts.
 
 Environment variables:
 
 - `UPSTREAM_BASE_URL`, `UPSTREAM_TOKEN`: the system the tools act on.
-- `RECEIVER_SECRET`: a long random string only you and your Bolna function know. Bolna's source IPs are shared by every Bolna customer, so the IP allowlist alone can't tell your agent from someone else's. Both checks are required.
-- `TRUSTED_PROXY_HOPS`: how many proxies *you control* sit in front of the service (`0` if none, the default). Set it above `0` only when the service can't be reached except through them.
+- `RECEIVER_SECRET`: a long random string only you and your Bolna function know. Every route requires it. Bolna's source IPs are shared by every Bolna customer, so an IP check alone can't tell your agent from someone else's.
+- `TRUSTED_PROXY_HOPS`: how many proxies *you control* sit in front of the service (`0` if none, the default). It only matters for the webhook's IP check. Set it above `0` only when the service can't be reached except through them.
 
-The webhook route can't send custom headers, so the secret goes in the webhook URL you give Bolna: `https://<your-receiver>/bolna/webhook?token=<RECEIVER_SECRET>`.
+The three IPs are Bolna's documented **webhook** sources, so only the webhook route checks them. Bolna doesn't document the addresses custom-function calls leave from, so the tool routes rely on the secret. If you confirm those addresses with Bolna, add the same IP check there.
+
+The webhook route can't send custom headers, so the secret goes in the webhook URL you give Bolna: `https://<your-receiver>/bolna/webhook?token=<RECEIVER_SECRET>`. A URL secret shows up in access logs and in `get_agent` output: strip query strings from your logs, and rotate the secret if it leaks.
 
 ## FastAPI
 
 ```python
+import asyncio
 import hmac
 import os
 import re
@@ -40,25 +43,38 @@ def client_ip(request: Request) -> str:
     return request.client.host
 
 
-def check_source(request: Request, secret: str | None) -> None:
-    if client_ip(request) not in BOLNA_IPS:
+async def read_json(request: Request) -> dict:
+    try:
+        body = await request.json()
+    except ValueError:
+        return {}
+    return body if isinstance(body, dict) else {}
+
+
+def check_secret(secret: str | None) -> None:
+    # Compare bytes: str comparison raises on non-ASCII input.
+    if not secret or not hmac.compare_digest(secret.encode(), SECRET.encode()):
         raise HTTPException(status_code=403)
-    if not secret or not hmac.compare_digest(secret, SECRET):
+
+
+def check_ip(request: Request) -> None:
+    if client_ip(request) not in BOLNA_IPS:
         raise HTTPException(status_code=403)
 
 
 @app.post("/tools/cancel_order")
 async def cancel_order(request: Request):
-    check_source(request, request.headers.get("x-receiver-secret"))
-    args = await request.json()
+    check_secret(request.headers.get("x-receiver-secret"))
+    args = await read_json(request)
     order_id = args.get("order_id")
     if not isinstance(order_id, str) or not ORDER_ID.fullmatch(order_id):
         return {"result": "That order ID doesn't look right. Could you read it out again?"}
     try:
-        async with httpx.AsyncClient(timeout=8) as client:
-            r = await client.delete(f"{UPSTREAM}/orders/{order_id}", headers=HEADERS)
+        async with httpx.AsyncClient() as client:
+            # One 8 s budget for the whole call (httpx timeouts apply per phase).
+            r = await asyncio.wait_for(client.delete(f"{UPSTREAM}/orders/{order_id}", headers=HEADERS), 8)
         r.raise_for_status()
-    except httpx.HTTPError:
+    except (httpx.HTTPError, asyncio.TimeoutError):
         return {"result": "I couldn't cancel that order right now. A teammate will follow up."}
     return {"result": "cancelled", "order_id": order_id}
 
@@ -67,16 +83,25 @@ def handle_call(execution: dict) -> None:
     ...  # update your CRM from execution["extracted_data"], execution["transcript"], etc.
 
 
+def handle_call_safely(execution: dict, key: tuple) -> None:
+    try:
+        handle_call(execution)
+    except Exception:
+        seen.discard(key)  # let a redelivery try again; queue durably in production
+        raise
+
+
 @app.post("/bolna/webhook")
 async def bolna_webhook(request: Request, background: BackgroundTasks, token: str | None = None):
-    check_source(request, token)
-    execution = await request.json()
+    check_ip(request)
+    check_secret(token)
+    execution = await read_json(request)
     key = (execution.get("id"), execution.get("status"))
     if key in seen:
         return {"ok": True}
     seen.add(key)
     if execution.get("status") in TERMINAL:
-        background.add_task(handle_call, execution)
+        background.add_task(handle_call_safely, execution, key)
     return {"ok": True}
 ```
 
@@ -99,21 +124,25 @@ const app = express();
 // A hop count, never `true`: with `true` Express trusts the leftmost
 // X-Forwarded-For entry, which the caller controls.
 if (HOPS > 0) app.set("trust proxy", HOPS);
-app.use(express.json());
+const json = express.json({ limit: "100kb" }); // runs after the guard, never before it
 
 function sameSecret(value) {
-  const given = Buffer.from(String(value || ""));
+  if (typeof value !== "string") return false;
+  const given = Buffer.from(value);
   return given.length === SECRET.length && crypto.timingSafeEqual(given, SECRET);
 }
 
-function guard(getSecret) {
+// Tool routes: secret only (Bolna doesn't document the IPs function calls use).
+// Webhook: secret plus Bolna's documented webhook IPs.
+function guard(getSecret, { checkIp = false } = {}) {
   return (req, res, next) => {
     const ip = (req.ip || "").replace(/^::ffff:/, "");
-    return BOLNA_IPS.has(ip) && sameSecret(getSecret(req)) ? next() : res.sendStatus(403);
+    const ipOk = !checkIp || BOLNA_IPS.has(ip);
+    return ipOk && sameSecret(getSecret(req)) ? next() : res.sendStatus(403);
   };
 }
 
-app.post("/tools/cancel_order", guard((req) => req.get("x-receiver-secret")), async (req, res) => {
+app.post("/tools/cancel_order", guard((req) => req.get("x-receiver-secret")), json, async (req, res) => {
   const orderId = req.body?.order_id;
   if (typeof orderId !== "string" || !ORDER_ID.test(orderId)) {
     return res.json({ result: "That order ID doesn't look right. Could you read it out again?" });
@@ -131,18 +160,32 @@ app.post("/tools/cancel_order", guard((req) => req.get("x-receiver-secret")), as
   }
 });
 
-app.post("/bolna/webhook", guard((req) => req.query.token), (req, res) => {
-  const { id, status } = req.body;
+app.post("/bolna/webhook", guard((req) => req.query.token, { checkIp: true }), json, (req, res) => {
+  const { id, status } = req.body ?? {};
   const key = `${id}:${status}`;
   res.json({ ok: true });
   if (seen.has(key)) return;
   seen.add(key);
-  if (TERMINAL.has(status)) setImmediate(() => handleCall(req.body));
+  if (TERMINAL.has(status)) {
+    setImmediate(() => {
+      try {
+        handleCall(req.body);
+      } catch (err) {
+        seen.delete(key); // a thrown error here would otherwise crash the process
+        console.error("handleCall failed", err.message);
+      }
+    });
+  }
 });
 
 function handleCall(execution) {
   // update your CRM from execution.extracted_data, execution.transcript, etc.
 }
+
+// Bad JSON or an oversized body: a short answer, never a stack trace.
+app.use((err, req, res, next) => {
+  res.status(err.status === 413 ? 413 : 400).json({ error: "bad request" });
+});
 
 app.listen(process.env.PORT || 8000);
 ```

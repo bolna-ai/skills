@@ -69,7 +69,7 @@ Run them after the happy path passes. Each needs the user to act it out on the c
 | Case | Pass when |
 |---|---|
 | Interrupt the agent mid-sentence | It stops within a second and answers what was said |
-| Stay silent for 15 seconds | It checks you're still there and doesn't hang up early |
+| Stay silent for about half of the agent's `hangup_after_silence` (5 s at the default 10 s) | It checks you're still there and doesn't hang up early |
 | Read out a 10-digit number | The transcript has the number right |
 | Switch language mid-call | It follows, if the agent is multilingual |
 | Ask for a human | The transfer fires, if the agent has one |
