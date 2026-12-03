@@ -50,7 +50,6 @@ Important `task_config` fields:
 - `number_of_words_for_interruption`: how many user words trigger interruption.
 - `hangup_after_LLMCall`: when `true`, an LLM check after each agent turn decides whether to hang up.
 - `call_cancellation_prompt`: the instructions for that check, e.g. "End the call after the closing line or when the user says goodbye". A built-in default is used when empty.
-- `call_cancellation_prompt`: phrase used when canceling.
 - `backchanneling`, `backchanneling_message_gap`, `backchanneling_start_delay`: filler acknowledgements.
 - `ambient_noise` and `ambient_noise_track`: only use where the chosen telephony/provider setup supports it.
 - `call_terminate`: maximum call duration in seconds.

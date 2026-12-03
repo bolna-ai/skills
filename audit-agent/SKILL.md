@@ -71,8 +71,8 @@ Evidence is the value you read, never a guess. For check 16, give the counts. Ne
 
 Ask which fixes to apply. Then:
 
-- **Through `update_agent`:** prompt, welcome message, webhook URL, voice, telephony provider and calling guardrails.
-- **Through the full update** (`PUT /v2/agent/{agent_id}`) or the dashboard: everything in `task_config`, the transcriber and the LLM. Show the exact JSON.
+- **Through `update_agent`:** prompt, welcome message, webhook URL, voice and telephony provider.
+- **Through the full update** (`PUT /v2/agent/{agent_id}`) or the dashboard: everything in `task_config`, the transcriber, the LLM and `calling_guardrails`. Show the exact JSON.
 
 Run `get_agent` after a write and re-run only the checks it touched. Suggest a test call with `test-agent` after any behavioural change.
 

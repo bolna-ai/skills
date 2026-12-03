@@ -5,7 +5,7 @@ One small service with two jobs: proxy routes the agent calls during a call (`PO
 Environment variables:
 
 - `UPSTREAM_BASE_URL`, `UPSTREAM_TOKEN`: the system the tools act on.
-- `RECEIVER_SECRET`: a long random string only you and your Bolna function know. Every route requires it. Bolna's source IPs are shared by every Bolna customer, so an IP check alone can't tell your agent from someone else's.
+- `RECEIVER_SECRET`: a long random string (at least 16 characters; the service refuses to start otherwise) that only you and your Bolna function know. Every route requires it. Bolna's source IPs are shared by every Bolna customer, so an IP check alone can't tell your agent from someone else's.
 - `TRUSTED_PROXY_HOPS`: how many proxies *you control* sit in front of the service (`0` if none, the default). It only matters for the webhook's IP check. Set it above `0` only when the service can't be reached except through them.
 
 The three IPs are Bolna's documented **webhook** sources, so only the webhook route checks them. Bolna doesn't document the addresses custom-function calls leave from, so the tool routes rely on the secret. If you confirm those addresses with Bolna, add the same IP check there.
@@ -26,6 +26,8 @@ BOLNA_IPS = {"13.203.39.153", "13.126.9.249", "13.202.133.53"}
 UPSTREAM = os.environ["UPSTREAM_BASE_URL"]
 HEADERS = {"Authorization": f"Bearer {os.environ['UPSTREAM_TOKEN']}"}
 SECRET = os.environ["RECEIVER_SECRET"]
+if len(SECRET) < 16:  # an empty or short secret would defeat the check
+    raise SystemExit("RECEIVER_SECRET must be at least 16 characters")
 HOPS = int(os.getenv("TRUSTED_PROXY_HOPS", "0"))
 ORDER_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")  # adapt to your ID format; never allow "." or "/"
 TERMINAL = {"completed", "no-answer", "busy", "failed", "canceled", "stopped", "error", "balance-low"}
@@ -115,7 +117,8 @@ const BOLNA_IPS = new Set(["13.203.39.153", "13.126.9.249", "13.202.133.53"]);
 const TERMINAL = new Set(["completed", "no-answer", "busy", "failed", "canceled", "stopped", "error", "balance-low"]);
 const UPSTREAM = process.env.UPSTREAM_BASE_URL;
 const HEADERS = { Authorization: `Bearer ${process.env.UPSTREAM_TOKEN}` };
-const SECRET = Buffer.from(process.env.RECEIVER_SECRET);
+const SECRET = Buffer.from(process.env.RECEIVER_SECRET ?? "");
+if (SECRET.length < 16) throw new Error("RECEIVER_SECRET must be at least 16 characters"); // empty or short would defeat the check
 const HOPS = Number(process.env.TRUSTED_PROXY_HOPS || 0);
 const ORDER_ID = /^[A-Za-z0-9_-]{1,64}$/; // adapt to your ID format; never allow "." or "/"
 const seen = new Set(); // use your database in production

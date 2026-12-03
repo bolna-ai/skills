@@ -64,7 +64,7 @@ Extended symptom → cause → fix table. Use as a checklist when triaging.
 | Webhook never arrives | `webhook_url` not set on agent | Patch `agent_config.webhook_url` |
 | Webhook arrives but server didn't receive it | Firewall blocks Bolna's source IPs | Whitelist `13.203.39.153`, `13.126.9.249`, `13.202.133.53` |
 | Duplicate webhooks | Multiple status transitions = multiple webhooks | Dedupe by `execution_id` + `status` |
-| Webhook fires for status I don't care about | Bolna posts on every transition | Filter on `status == "completed"` in your receiver |
+| Webhook fires for status I don't care about | Bolna posts on every transition | Act only on the terminal statuses you need (`completed`, `no-answer`, `busy`, `failed`, ...) in your receiver, not on every transition |
 | Webhook times out | Receiver doing sync work | Return `2xx` immediately, process async |
 | Webhook payload missing `extracted_data` | Dispositions not run yet | Wait for `status == "completed"` (post-processing finished) |
 

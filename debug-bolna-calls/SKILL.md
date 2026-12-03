@@ -91,7 +91,7 @@ For graph agents, prefer `repeat_after_silence_seconds` on individual nodes plus
 
 ### "Call ends too soon after the agent speaks"
 
-Two likely settings:
+Three likely causes:
 
 - `task_config.hangup_after_LLMCall` with `call_cancellation_prompt` — when `true`, an LLM check after each agent turn ends the call once the prompt's condition is met. `false` means the agent never hangs up on its own (silence and max-duration limits still apply).
 - `task_config.call_terminate` — hard duration cap in seconds. Default `300` (5 min). Bump for longer use cases.

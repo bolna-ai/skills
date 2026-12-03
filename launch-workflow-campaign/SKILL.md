@@ -41,7 +41,7 @@ To run one agent over a CSV with no workflow, use `create-batch` instead. To bui
 
 Find the workflow and check it has a published version. If it only has a draft, stop and hand over to `build-workflow` to publish it.
 
-`create_workflow_campaign` with `workflow_id` and a `name`. Leave `version` out to pin the latest published version; publishing later never changes this campaign. Ask now whether it starts immediately or at a set time, so the schedule is part of creation. For a set time, pass `scheduled_at` as a timestamp with a timezone offset; the campaign then waits and starts by itself. For "now", leave it out and the campaign starts as an empty `draft`.
+`create_workflow_campaign` with `workflow_id` and a `name`. Leave `version` out to pin the latest published version; publishing later never changes this campaign. Ask now whether it starts immediately or at a set time, so the schedule is part of creation. For a set time, require it to be at least 30 minutes ahead (long enough to upload and review), then pass `scheduled_at` as a timestamp with a timezone offset; the campaign then waits and starts by itself. For "now", leave it out and the campaign starts as an empty `draft`.
 
 ## Step 2: Shape the entries
 
