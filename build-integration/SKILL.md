@@ -92,7 +92,7 @@ Then the `tools_params` entry, keyed by the same `name`:
 
 Every name in `tools` must have a `tools_params` entry, and each entry needs `method`, `url`, `param` and `api_token` (use `null` when there's no token). Parameter names in `properties` and `param` match exactly. Use `%(name)i` or `%(name)f` only when the API needs a number.
 
-For a proxy operation, `method` is `POST`, `url` is the receiver's route (for example `https://<your-receiver>/tools/cancel_order`), `param` carries all arguments, and the receiver holds the real credentials.
+For a proxy operation, `method` is `POST`, `url` is the receiver's route (for example `https://<your-receiver>/tools/cancel_order`), `param` carries all arguments, and the receiver holds the real credentials. Put the receiver's secret in `headers` (`X-Receiver-Secret`); `api_token` stays `null`.
 
 Add a pre-call webhook (`pre_call_webhook_param`, optionally `pre_call_webhook_url`) only when the user wants their system told before the API call runs, for example to log a transfer reason. Without `pre_call_webhook_url` it goes to the agent's webhook URL.
 
@@ -100,7 +100,8 @@ Add a pre-call webhook (`pre_call_webhook_param`, optionally `pre_call_webhook_u
 
 Generate it only when there is a proxy operation or the user wants call results. Start from [references/receiver.md](references/receiver.md) and keep these behaviours:
 
-- **Allowlist** Bolna's source IPs `13.203.39.153`, `13.126.9.249` and `13.202.133.53` on every route, read from the forwarded-for header only behind a proxy you trust.
+- **Allowlist plus a secret** on every route. Check Bolna's source IPs `13.203.39.153`, `13.126.9.249` and `13.202.133.53`, and also a receiver-specific secret: those IPs are shared by all Bolna customers, so another account could otherwise call your routes. Send the secret in a `headers` entry of each function, and as `?token=` on the webhook URL. Behind a proxy, count `X-Forwarded-For` from the right by the number of proxies you control; never trust the leftmost entry.
+- **Validate arguments** that go into a URL: check the type, allow only the characters your IDs use (never `.`, `/`, `?` or `#`) and reject the rest before calling the real API.
 - **Proxy routes** call the real API with credentials from environment variables, fill path parameters, and return a short, flat JSON the LLM can read aloud. Return within 10 seconds; on an upstream error return a 200 with a plain message the agent can say.
 - **Webhook route** returns `2xx` at once and processes in the background. It dedupes on `(id, status)`: one call sends several events. It treats `completed` as final; at `call-disconnected`, duration, cost, recording and extraction are not filled yet.
 - No secret in code: every token comes from the environment.

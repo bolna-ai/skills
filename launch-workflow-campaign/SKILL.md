@@ -35,13 +35,13 @@ To run one agent over a CSV with no workflow, use `create-batch` instead. To bui
 | Start, pause, resume, abort | `start_workflow_campaign`, `pause_workflow_campaign`, `resume_workflow_campaign`, `abort_workflow_campaign` | `POST /{id}:start`, `:pause`, `:resume`, `:abort` |
 | Monitor | `list_workflow_campaign_executions`, `get_workflow_campaign_report`, `get_workflow_campaign_ab_tests` | `GET /{id}/executions`, `/report`, `/ab-tests` |
 | One contact's path | `get_workflow_execution` (`view: "summary"`) | |
-| Remove an empty draft | `delete_workflow_campaign` | `DELETE /{id}` |
+| Remove a draft | `delete_workflow_campaign` | `DELETE /{id}` |
 
 ## Step 1: Pick the workflow and create the campaign
 
 Find the workflow and check it has a published version. If it only has a draft, stop and hand over to `build-workflow` to publish it.
 
-`create_workflow_campaign` with `workflow_id` and a `name`. Leave `version` out to pin the latest published version; publishing later never changes this campaign. Leave `scheduled_at` out for now. The campaign starts as an empty `draft`.
+`create_workflow_campaign` with `workflow_id` and a `name`. Leave `version` out to pin the latest published version; publishing later never changes this campaign. Ask now whether it starts immediately or at a set time, so the schedule is part of creation. For a set time, pass `scheduled_at` as a timestamp with a timezone offset; the campaign then waits and starts by itself. For "now", leave it out and the campaign starts as an empty `draft`.
 
 ## Step 2: Shape the entries
 
@@ -68,7 +68,7 @@ Then `get_workflow_campaign` and confirm the count of pending entries.
 Show the user: workflow and version, number of pending entries, and when it starts. On a yes:
 
 - **Now:** `start_workflow_campaign`.
-- **Later:** create the campaign with `scheduled_at` set, as a timestamp with a timezone offset. If the draft already exists, delete it (only possible while it's still empty) or start it manually at the time.
+- **Later:** it was scheduled in Step 1 and starts on its own; confirm the time with the user and don't call `start_workflow_campaign`. If the user only now asks for a later time on a draft that already has entries, don't start it by hand at that time (that depends on this session still running). Create a new campaign with `scheduled_at` and the same pinned `version`, re-upload the validated entries, then delete the old draft only after the user agrees.
 
 Entries can still be added while the campaign is `scheduled` or `running`.
 

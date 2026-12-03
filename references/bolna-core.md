@@ -116,4 +116,4 @@ For inbound calls, `from_number` is the caller and `to_number` is your agent. Fo
 
 ## OpenAPI spec
 
-Pinned in `references/openapi.yml` (mirror of `https://www.bolna.ai/docs/api-reference/openapi.yml`). Treat the YAML as the canonical schema if a SKILL.md and the spec disagree.
+Pinned in `references/openapi.yml` (mirror of `https://www.bolna.ai/docs/api-reference/openapi.yml`). Treat the YAML as the canonical schema if a SKILL.md and the spec disagree, with one exception: the pinned copy predates the SIP trunks API. It lists only the Legacy `/sip-trunks` endpoints and its `telephony_provider` enum has no `trunk`. For trunks, `setup-sip-trunk` is authoritative: use the `/trunk` endpoints and `telephony_provider: "trunk"`, and don't reject or revert them because the YAML lacks them.

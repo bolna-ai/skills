@@ -2,43 +2,65 @@
 
 One small service with two jobs: proxy routes the agent calls during a call (`POST /tools/<name>`), and the webhook route Bolna posts call results to (`POST /bolna/webhook`). Adapt the proxy routes to the chosen operations; keep the allowlist, idempotency and timeouts.
 
-Environment variables: `UPSTREAM_BASE_URL`, `UPSTREAM_TOKEN`, and `TRUST_PROXY=1` only when the service sits behind a load balancer you control.
+Environment variables:
+
+- `UPSTREAM_BASE_URL`, `UPSTREAM_TOKEN`: the system the tools act on.
+- `RECEIVER_SECRET`: a long random string only you and your Bolna function know. Bolna's source IPs are shared by every Bolna customer, so the IP allowlist alone can't tell your agent from someone else's. Both checks are required.
+- `TRUSTED_PROXY_HOPS`: how many proxies *you control* sit in front of the service (`0` if none, the default). Set it above `0` only when the service can't be reached except through them.
+
+The webhook route can't send custom headers, so the secret goes in the webhook URL you give Bolna: `https://<your-receiver>/bolna/webhook?token=<RECEIVER_SECRET>`.
 
 ## FastAPI
 
 ```python
+import hmac
 import os
+import re
 import httpx
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 
 BOLNA_IPS = {"13.203.39.153", "13.126.9.249", "13.202.133.53"}
 UPSTREAM = os.environ["UPSTREAM_BASE_URL"]
 HEADERS = {"Authorization": f"Bearer {os.environ['UPSTREAM_TOKEN']}"}
+SECRET = os.environ["RECEIVER_SECRET"]
+HOPS = int(os.getenv("TRUSTED_PROXY_HOPS", "0"))
+ORDER_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")  # adapt to your ID format; never allow "." or "/"
 TERMINAL = {"completed", "no-answer", "busy", "failed", "canceled", "stopped", "error", "balance-low"}
 seen: set[tuple[str, str]] = set()  # use your database in production
 
 app = FastAPI()
 
 
-def check_source(request: Request) -> None:
-    ip = request.client.host
-    if os.getenv("TRUST_PROXY") == "1":
-        ip = request.headers.get("x-forwarded-for", ip).split(",")[0].strip()
-    if ip not in BOLNA_IPS:
+def client_ip(request: Request) -> str:
+    # Each trusted proxy appends the address it saw, so count from the right.
+    # The leftmost entries are whatever the caller sent and can't be trusted.
+    hops = [h.strip() for h in request.headers.get("x-forwarded-for", "").split(",") if h.strip()]
+    if HOPS and len(hops) >= HOPS:
+        return hops[-HOPS]
+    return request.client.host
+
+
+def check_source(request: Request, secret: str | None) -> None:
+    if client_ip(request) not in BOLNA_IPS:
+        raise HTTPException(status_code=403)
+    if not secret or not hmac.compare_digest(secret, SECRET):
         raise HTTPException(status_code=403)
 
 
 @app.post("/tools/cancel_order")
 async def cancel_order(request: Request):
-    check_source(request)
+    check_source(request, request.headers.get("x-receiver-secret"))
     args = await request.json()
+    order_id = args.get("order_id")
+    if not isinstance(order_id, str) or not ORDER_ID.fullmatch(order_id):
+        return {"result": "That order ID doesn't look right. Could you read it out again?"}
     try:
         async with httpx.AsyncClient(timeout=8) as client:
-            r = await client.delete(f"{UPSTREAM}/orders/{args['order_id']}", headers=HEADERS)
+            r = await client.delete(f"{UPSTREAM}/orders/{order_id}", headers=HEADERS)
         r.raise_for_status()
-    except (httpx.HTTPError, KeyError):
+    except httpx.HTTPError:
         return {"result": "I couldn't cancel that order right now. A teammate will follow up."}
-    return {"result": "cancelled", "order_id": args["order_id"]}
+    return {"result": "cancelled", "order_id": order_id}
 
 
 def handle_call(execution: dict) -> None:
@@ -46,8 +68,8 @@ def handle_call(execution: dict) -> None:
 
 
 @app.post("/bolna/webhook")
-async def bolna_webhook(request: Request, background: BackgroundTasks):
-    check_source(request)
+async def bolna_webhook(request: Request, background: BackgroundTasks, token: str | None = None):
+    check_source(request, token)
     execution = await request.json()
     key = (execution.get("id"), execution.get("status"))
     if key in seen:
@@ -61,37 +83,55 @@ async def bolna_webhook(request: Request, background: BackgroundTasks):
 ## Express
 
 ```js
+import crypto from "node:crypto";
 import express from "express";
 
 const BOLNA_IPS = new Set(["13.203.39.153", "13.126.9.249", "13.202.133.53"]);
 const TERMINAL = new Set(["completed", "no-answer", "busy", "failed", "canceled", "stopped", "error", "balance-low"]);
 const UPSTREAM = process.env.UPSTREAM_BASE_URL;
 const HEADERS = { Authorization: `Bearer ${process.env.UPSTREAM_TOKEN}` };
+const SECRET = Buffer.from(process.env.RECEIVER_SECRET);
+const HOPS = Number(process.env.TRUSTED_PROXY_HOPS || 0);
+const ORDER_ID = /^[A-Za-z0-9_-]{1,64}$/; // adapt to your ID format; never allow "." or "/"
 const seen = new Set(); // use your database in production
 
 const app = express();
-if (process.env.TRUST_PROXY === "1") app.set("trust proxy", true);
+// A hop count, never `true`: with `true` Express trusts the leftmost
+// X-Forwarded-For entry, which the caller controls.
+if (HOPS > 0) app.set("trust proxy", HOPS);
 app.use(express.json());
-app.use((req, res, next) => {
-  const ip = (req.ip || "").replace(/^::ffff:/, "");
-  return BOLNA_IPS.has(ip) ? next() : res.sendStatus(403);
-});
 
-app.post("/tools/cancel_order", async (req, res) => {
+function sameSecret(value) {
+  const given = Buffer.from(String(value || ""));
+  return given.length === SECRET.length && crypto.timingSafeEqual(given, SECRET);
+}
+
+function guard(getSecret) {
+  return (req, res, next) => {
+    const ip = (req.ip || "").replace(/^::ffff:/, "");
+    return BOLNA_IPS.has(ip) && sameSecret(getSecret(req)) ? next() : res.sendStatus(403);
+  };
+}
+
+app.post("/tools/cancel_order", guard((req) => req.get("x-receiver-secret")), async (req, res) => {
+  const orderId = req.body?.order_id;
+  if (typeof orderId !== "string" || !ORDER_ID.test(orderId)) {
+    return res.json({ result: "That order ID doesn't look right. Could you read it out again?" });
+  }
   try {
-    const r = await fetch(`${UPSTREAM}/orders/${encodeURIComponent(req.body.order_id)}`, {
+    const r = await fetch(`${UPSTREAM}/orders/${orderId}`, {
       method: "DELETE",
       headers: HEADERS,
       signal: AbortSignal.timeout(8000),
     });
     if (!r.ok) throw new Error(String(r.status));
-    res.json({ result: "cancelled", order_id: req.body.order_id });
+    res.json({ result: "cancelled", order_id: orderId });
   } catch {
     res.json({ result: "I couldn't cancel that order right now. A teammate will follow up." });
   }
 });
 
-app.post("/bolna/webhook", (req, res) => {
+app.post("/bolna/webhook", guard((req) => req.query.token), (req, res) => {
   const { id, status } = req.body;
   const key = `${id}:${status}`;
   res.json({ ok: true });
@@ -128,8 +168,10 @@ app.listen(process.env.PORT || 8000);
       "url": "https://<your-receiver>/tools/cancel_order",
       "api_token": null,
       "param": { "order_id": "%(order_id)s" },
-      "headers": {}
+      "headers": { "X-Receiver-Secret": "<RECEIVER_SECRET>" }
     }
   }
 }
 ```
+
+The secret in `headers` is stored with the agent: set it through the dashboard or your own secrets flow, and never ask for it in chat or commit it. Rotate it by changing both sides.

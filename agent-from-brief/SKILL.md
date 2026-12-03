@@ -65,6 +65,7 @@ Call `list_providers` and `list_phone_numbers`. For voices, call `list_tts_provi
 | Voice | A voice from `list_voices` in the call's language and the agent's gender. Indian languages: a Sarvam or ElevenLabs multilingual voice |
 | Telephony | The provider of the number the agent will use. Never mix: an agent on `plivo` can't call from a Twilio number |
 | Call controls | `hangup_after_silence` 10, `call_terminate` 300, `number_of_words_for_interruption` 2 |
+| End of call | `hangup_after_LLMCall` `true`, with a `call_cancellation_prompt` that names the end conditions from Step 1 (goal reached, caller declines, wrong person). It defaults to `false`, and then the agent never ends the call itself: it waits for silence or `call_terminate` |
 
 Multilingual agents (one call switching languages) follow `create-agent` § Multilingual agents.
 
@@ -81,6 +82,7 @@ Show, in plain words, before any write:
 - What the agent does on a call, start to finish, and how the call ends.
 - Language, voice, transcriber, LLM and telephony provider, with the number it will use.
 - The variables each call must pass.
+- When the agent ends the call (the `call_cancellation_prompt` wording).
 - Every default you chose, so the user can change it.
 - The full prompt, in a collapsible block or a file if it is long.
 
@@ -88,7 +90,7 @@ Change what the user asks and show only the changed parts again.
 
 ## Step 5: Create and read back
 
-1. Build the body as `create-agent` § Request shape shows: one `conversation` task, `pipelines: [["transcriber", "llm", "synthesizer"]]` (array of arrays), the prompt under `agent_prompts.task_1.system_prompt`.
+1. Build the body as `create-agent` § Request shape shows: one `conversation` task, `pipelines: [["transcriber", "llm", "synthesizer"]]` (array of arrays), the prompt under `agent_prompts.task_1.system_prompt`, and `hangup_after_LLMCall` plus `call_cancellation_prompt` in `task_config`.
 2. `create_agent`. It returns `agent_id` (REST returns `201`).
 3. `get_agent` and check the saved config matches what you showed. `list_agent_variables` must list exactly the variables from Step 3.
 4. If a fix is needed, `update_agent` takes the name, welcome message, prompt, webhook URL, voice and telephony provider. Anything else (`task_config`, transcriber, LLM, tools) needs the full update `PUT /v2/agent/{agent_id}` or the dashboard.

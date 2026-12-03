@@ -22,7 +22,7 @@ For a single call that went wrong, use `debug-bolna-calls` instead: the audit lo
 | Data | Bolna MCP tool | REST fallback |
 |---|---|---|
 | Agent config | `get_agent` | `GET /v2/agent/{agent_id}` |
-| Variables the prompt and welcome message read | `list_agent_variables` | Scan the prompt for `{name}` |
+| Variables the prompt and welcome message read | `list_agent_variables` | Scan the prompt for `{name}`, then drop the system variables Bolna fills itself (`agent_id`, `execution_id`, `call_sid`, `from_number`, `to_number`, `current_date`, `current_time`, `timezone`; see `references/bolna-core.md`) |
 | Numbers and their providers | `list_phone_numbers` | `GET /phone-numbers/all` |
 | SIP trunks and their numbers | `list_trunks` | `GET /trunk/trunks` |
 | Connected providers | `list_providers` | `GET /providers` |
@@ -45,7 +45,7 @@ Run every check. Each one is **pass**, **warn** (works, but risky) or **fail** (
 | 6 | Webhook | `agent_config.webhook_url` | | Unset: results only reach the dashboard and polling |
 | 7 | Dispositions | `list_dispositions` | | None on the agent: outcomes aren't captured as data. Use `create-disposition` or `bolna-extraction-designer` |
 | 8 | Welcome message | `agent_config.agent_welcome_message` | | Empty on an outbound agent: the caller hears silence first |
-| 9 | Prompt variables | `list_agent_variables` | A variable in the welcome message the call never passes | Any variable: list them, since every call must pass them in `user_data` |
+| 9 | Prompt variables | `list_agent_variables` | A user-defined variable in the welcome message that recent calls never passed (check `user_data` on `list_agent_executions`; with no evidence, warn instead) | Any user-defined variable: list them, since every call must pass them in `user_data` |
 | 10 | Prompt language | prompt script vs `tools_config.transcriber.language` | Prompt in Devanagari with an English-only transcriber, or the reverse | Hindi written in Latin script for a Hindi voice |
 | 11 | Interruption | `task_config.number_of_words_for_interruption` | | `0` or over 6 |
 | 12 | Endpointing | `tools_config.transcriber.endpointing` | | Under 100 ms or over 1000 ms |

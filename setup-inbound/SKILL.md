@@ -32,7 +32,7 @@ Both: `Authorization: Bearer $BOLNA_API_KEY`, `Content-Type: application/json`.
 | Connected provider (your Twilio, Plivo, Vobiz, Exotel) | Returned when you list phone numbers after connecting the provider |
 | Your own SIP trunk (BYOT) | Added with `POST /trunk/trunks/{id}/numbers`, agent assigned per number — see `setup-sip-trunk` |
 
-Whatever the source, the mapping flow is identical.
+For Bolna-hosted and connected-provider numbers the mapping flow below is identical. **Trunk numbers are the exception:** they are not mapped with `/inbound/setup` or `/inbound/unlink`. Assign the agent with `assign_trunk_number_agent` (REST: `PATCH /trunk/numbers/{number_id}`) and follow `setup-sip-trunk`. Everything below applies to the other sources only.
 
 ## Basic mapping
 
