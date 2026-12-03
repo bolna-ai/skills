@@ -19,7 +19,7 @@ To run one agent over a CSV with no workflow, use `create-batch` instead. To bui
 
 ## Rules
 
-- Start only after the user confirms the count of contacts. For a scheduled campaign, confirm the time before creating it and tell the user it will call everyone uploaded by then: pick a time far enough ahead to review the count (Step 4), and `pause_workflow_campaign` if the count is wrong. A running or scheduled campaign places real calls.
+- Start or schedule only after the user confirms the count of contacts and the time. Always build the campaign as a `draft` first: a campaign created with `scheduled_at` starts by itself and would call contacts before anyone confirmed the count. A running or scheduled campaign places real calls.
 - Abort only when the user asks for it by name: it is permanent, and an aborted campaign can't be resumed.
 - Never invent contact data or fill a missing phone number.
 
@@ -41,7 +41,7 @@ To run one agent over a CSV with no workflow, use `create-batch` instead. To bui
 
 Find the workflow and check it has a published version. If it only has a draft, stop and hand over to `build-workflow` to publish it.
 
-`create_workflow_campaign` with `workflow_id` and a `name`. Leave `version` out to pin the latest published version; publishing later never changes this campaign. Ask now whether it starts immediately or at a set time, so the schedule is part of creation. For a set time, require it to be at least 30 minutes ahead (long enough to upload and review), then pass `scheduled_at` as a timestamp with a timezone offset; the campaign then waits and starts by itself. For "now", leave it out and the campaign starts as an empty `draft`.
+`create_workflow_campaign` with `workflow_id` and a `name`. Leave `version` out to pin the latest published version; publishing later never changes this campaign. Leave `scheduled_at` out: the campaign starts as an empty `draft` that never calls anyone until Step 4.
 
 ## Step 2: Shape the entries
 
@@ -68,7 +68,7 @@ Then `get_workflow_campaign` and confirm the count of pending entries.
 Show the user: workflow and version, number of pending entries, and when it starts. On a yes:
 
 - **Now:** `start_workflow_campaign`.
-- **Later:** it was scheduled in Step 1 and starts on its own. Show the count and the time now, before that time arrives; if the user wants a change, `pause_workflow_campaign` first. Don't call `start_workflow_campaign`. If the user only now asks for a later time on a draft that already has entries, don't start it by hand at that time (that depends on this session still running). Create a new campaign with `scheduled_at` and the same pinned `version`, re-upload the validated entries, then delete the old draft only after the user agrees.
+- **Later:** don't start the draft by hand at that time (that depends on this session still running). Create a new campaign with `scheduled_at` (a timestamp with a timezone offset, at least 15 minutes ahead so the re-upload finishes first) and the same pinned `version`, re-upload the exact rows the user approved, and check `get_workflow_campaign` shows the same count. The schedule exists only after the user's yes. Then delete the old draft, only after the user agrees.
 
 Entries can still be added while the campaign is `scheduled` or `running`.
 

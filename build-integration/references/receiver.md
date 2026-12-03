@@ -45,12 +45,16 @@ def client_ip(request: Request) -> str:
     return request.client.host
 
 
-async def read_json(request: Request) -> dict:
+async def read_json(request: Request, strict: bool = False) -> dict:
     try:
         body = await request.json()
     except ValueError:
-        return {}
-    return body if isinstance(body, dict) else {}
+        body = None
+    if isinstance(body, dict):
+        return body
+    if strict:
+        raise HTTPException(status_code=400)  # not 2xx: Bolna retries non-2xx
+    return {}
 
 
 def check_secret(secret: str | None) -> None:
@@ -97,8 +101,10 @@ def handle_call_safely(execution: dict, key: tuple) -> None:
 async def bolna_webhook(request: Request, background: BackgroundTasks, token: str | None = None):
     check_ip(request)
     check_secret(token)
-    execution = await read_json(request)
-    key = (execution.get("id"), execution.get("status"))
+    execution = await read_json(request, strict=True)
+    if not isinstance(execution.get("id"), str) or not isinstance(execution.get("status"), str):
+        raise HTTPException(status_code=400)  # reject before recording it as seen
+    key = (execution["id"], execution["status"])
     if key in seen:
         return {"ok": True}
     seen.add(key)
@@ -165,6 +171,7 @@ app.post("/tools/cancel_order", guard((req) => req.get("x-receiver-secret")), js
 
 app.post("/bolna/webhook", guard((req) => req.query.token, { checkIp: true }), json, (req, res) => {
   const { id, status } = req.body ?? {};
+  if (typeof id !== "string" || typeof status !== "string") return res.sendStatus(400); // Bolna retries non-2xx
   const key = `${id}:${status}`;
   res.json({ ok: true });
   if (seen.has(key)) return;
