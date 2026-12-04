@@ -18,7 +18,7 @@ metadata:
 - Endpoint: `POST https://api.bolna.ai/v2/agent`
 - Auth: `Authorization: Bearer $BOLNA_API_KEY`
 - Body root: `agent_config` and `agent_prompts`
-- Response: `agent_id` and `status: created`
+- Response: `200` with `agent_id` and `status: created`
 - Do not use deprecated `/agent` v1 endpoints for new agents.
 
 ## Minimum creation flow
@@ -307,6 +307,8 @@ Routes fire **before** the LLM runs. Use for FAQs, hard refusals (pricing, compe
 
 ## See also
 
+- `agent-from-brief` — guided flow from a plain-language brief to a created, tested agent.
+- `audit-agent` — check the finished config before go-live.
 - `references/agent-config-fields.md` — full field reference.
 - `references/multilingual-config.md` — one agent, many languages, full worked example.
 - `references/task-config-fields.md` — every `task_config` knob with default and use case.

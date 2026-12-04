@@ -74,10 +74,12 @@ Always **E.164**: `+91XXXXXXXXXX`, `+1XXXXXXXXXX`. Bare digits and national form
 
 ## Webhook source IP
 
-Bolna delivers webhooks from this single IP — whitelist it on your firewall:
+Bolna delivers webhooks from these IPs — whitelist all three on your firewall:
 
 ```
 13.203.39.153
+13.126.9.249
+13.202.133.53
 ```
 
 Webhook payload shape = `GET /executions/{execution_id}` response. See `execution-payload.md`.
@@ -114,4 +116,4 @@ For inbound calls, `from_number` is the caller and `to_number` is your agent. Fo
 
 ## OpenAPI spec
 
-Pinned in `references/openapi.yml` (mirror of `https://www.bolna.ai/docs/api-reference/openapi.yml`). Treat the YAML as the canonical schema if a SKILL.md and the spec disagree.
+Pinned in `references/openapi.yml` (mirror of `https://www.bolna.ai/docs/api-reference/openapi.yml`). Treat the YAML as the canonical schema if a SKILL.md and the spec disagree, with one exception: the pinned copy predates the SIP trunks API. It lists only the Legacy `/sip-trunks` endpoints and its `telephony_provider` enum has no `trunk`. For trunks, `setup-sip-trunk` is authoritative: use the `/trunk` endpoints and `telephony_provider: "trunk"`, and don't reject or revert them because the YAML lacks them.

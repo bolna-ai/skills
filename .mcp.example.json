@@ -1,8 +1,12 @@
 {
   "mcpServers": {
-    "bolna-composio": {
+    "bolna": {
       "command": "npx",
-      "args": ["-y", "mcp-remote", "https://mcp.composio.dev/bolna"]
+      "args": [
+        "-y", "mcp-remote",
+        "https://mcp.bolna.ai/api/mcp",
+        "--header", "Authorization: Bearer ${BOLNA_API_KEY}"
+      ]
     }
   }
 }

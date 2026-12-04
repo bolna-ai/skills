@@ -71,6 +71,10 @@ def check_invariants() -> list[str]:
         failures.append("api.bolna.dev should not be used in production examples")
     if "scheduled_at\\\"" in all_text:
         failures.append("Bolna docs typo scheduled_at\\\" leaked into examples")
+    if "mcp.composio.dev" in all_text + (ROOT / ".mcp.example.json").read_text():
+        failures.append("use the Bolna MCP server (mcp.bolna.ai), not Composio")
+    if "transport-tls" in all_text or "transport-tcp" in all_text:
+        failures.append("SIP trunk transport is udp or tcp; legacy transport-* values are gone")
     return failures
 
 

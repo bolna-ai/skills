@@ -48,8 +48,8 @@ Important `task_config` fields:
 - `hangup_after_silence`: seconds of silence before hangup.
 - `incremental_delay`: response buffering delay in milliseconds.
 - `number_of_words_for_interruption`: how many user words trigger interruption.
-- `hangup_after_LLMCall`: hang up after an LLM response when appropriate.
-- `call_cancellation_prompt`: phrase used when canceling.
+- `hangup_after_LLMCall`: when `true`, an LLM check after each agent turn decides whether to hang up.
+- `call_cancellation_prompt`: the instructions for that check, e.g. "End the call after the closing line or when the user says goodbye". A built-in default is used when empty.
 - `backchanneling`, `backchanneling_message_gap`, `backchanneling_start_delay`: filler acknowledgements.
 - `ambient_noise` and `ambient_noise_track`: only use where the chosen telephony/provider setup supports it.
 - `call_terminate`: maximum call duration in seconds.
@@ -76,4 +76,4 @@ Use `calling_guardrails.call_start_hour` and `calling_guardrails.call_end_hour` 
 - Keep phone numbers in E.164 format.
 - Keep `agent_prompts.task_1` aligned with the first task.
 - If using knowledge bases, create the KB first and wait until it is processed.
-- If using SIP trunking, patch `telephony_provider: sip-trunk` before mapping numbers.
+- If using SIP trunking, patch `telephony_provider: trunk` and assign the agent to a trunk number (see `setup-sip-trunk`). `sip-trunk` is the Legacy provider.

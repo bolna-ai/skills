@@ -58,7 +58,7 @@ Expose with a tunnel such as ngrok or Cloudflare Tunnel, then configure the publ
 1. Parse JSON.
 2. Extract execution ID, status, agent ID, phone numbers, transcript, recording URL, and extracted data.
 3. Upsert into your database by execution ID.
-4. Trigger automation only after relevant terminal statuses, usually `completed`, `failed`, `no-answer`, `busy`, or `error`.
+4. Trigger automation only after relevant terminal statuses, the terminal ones: `completed`, `failed`, `no-answer`, `busy`, `canceled`, `stopped`, `error` or `balance-low`.
 5. If payload is incomplete, call `GET /executions/{execution_id}`.
 
 ## Common automations
@@ -71,13 +71,15 @@ Expose with a tunnel such as ngrok or Cloudflare Tunnel, then configure the publ
 
 ## Source IP to whitelist
 
-Bolna delivers webhooks from a single source IP:
+Bolna delivers webhooks from these source IPs:
 
 ```
 13.203.39.153
+13.126.9.249
+13.202.133.53
 ```
 
-Add this to your server's firewall allow-list. Reject anything else if your endpoint is sensitive.
+Add these to your server's firewall allow-list. Reject anything else if your endpoint is sensitive.
 
 ## Payload shape
 

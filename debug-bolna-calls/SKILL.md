@@ -1,8 +1,8 @@
 ---
 name: debug-bolna-calls
-description: "Diagnose Bolna voice-agent issues: robotic / laggy responses, agent interrupting users or never interrupting, long silences, premature hangups, webhook misses, wrong caller context, batch failures, SIP/SRTP no-audio, agent restricted by content policy, balance-low queueing, and provider connection latency. Maps symptoms to the exact field on the agent (`task_config`, `endpointing`, `incremental_delay`, `number_of_words_for_interruption`), and uses `latency_data` from `GET /executions/{id}` + raw logs to pinpoint which pipeline component (transcriber, LLM, synthesizer) is slow."
+description: "Diagnose a Bolna call from its execution ID, or from a symptom: robotic or laggy responses, the agent interrupting or talking over the caller, long silences, early hangups, webhook misses, wrong caller context, batch failures, SIP trunk calls with no audio, content-policy restrictions and balance-low queueing. Reads the execution through the Bolna MCP server (get_execution_debug, get_execution, get_agent) or the REST API, follows Bolna's Debugging runbook, and reports the cause, the evidence and the exact agent field to change. Use when the user pastes an execution ID or asks why a call went wrong."
 license: MIT
-compatibility: Requires internet access and a Bolna API key (BOLNA_API_KEY) to inspect executions and raw logs.
+compatibility: Works best with the Bolna MCP server (mcp.bolna.ai) connected; falls back to the REST API with a Bolna API key (BOLNA_API_KEY).
 metadata:
   openclaw:
     requires:
@@ -13,34 +13,46 @@ metadata:
 
 # Debug Bolna Calls
 
-A symptom-to-fix runbook for Bolna voice agents. Most issues fall into a few well-known patterns; the tables below map the symptom to the exact field to change and the API call that verifies the fix.
+Find out why one call went wrong and what to change. The method is Bolna's [Debugging runbook](https://www.bolna.ai/docs/troubleshooting/debugging-runbook): read the outcome, then the transcript, then latency, then tools, webhooks and data. This skill runs those steps from data instead of the dashboard, then maps the symptom to a fix below.
 
-## Triage in 30 seconds
+## From an execution ID
 
-Ask the user (or pull from logs) for:
+If the user gives an execution ID, start here. If they give only an agent, call `list_agent_executions` and ask which call. If they describe a symptom with no call, ask for one: every diagnosis rests on a real call.
 
-| Item | Why |
-|---|---|
-| `execution_id` | The single most useful thing — every other diagnostic flows from it. |
-| `agent_id` | To inspect agent config side-by-side. |
-| `batch_id` (if applicable) | Batch context affects retries and concurrency. |
-| Recipient / sender phone numbers | E.164 issues, carrier coverage. |
-| Approximate call time | Cross-reference rate-limit / outage windows. |
-| Observed symptom | One sentence. "Agent goes silent for 4 seconds before responding." |
+| Need | Bolna MCP tool | REST fallback |
+|---|---|---|
+| Debug bundle: execution, per-turn latency, transcript, logs, webhook deliveries | `get_execution_debug` | `GET /executions/{id}/debug` |
+| `termination_reason` (not in the bundle) | `get_execution` | `GET /executions/{id}` |
+| Untrimmed pipeline logs | `get_execution_raw_logs` | `GET /executions/{id}/log` |
+| The agent's config | `get_agent` | `GET /v2/agent/{agent_id}` |
 
-Then pull the two execution views:
+REST calls go to `https://api.bolna.ai` with `Authorization: Bearer $BOLNA_API_KEY`. Pass `include` to the bundle (for example `execution,logs`) when you need only some sections. A section that is `null` is named in `unavailable` with the reason.
 
-```bash
-# Full execution: status, costs, transcript, latency_data, telephony_data, extracted_data
-curl "https://api.bolna.ai/executions/$EXECUTION_ID" \
-  -H "Authorization: Bearer $BOLNA_API_KEY"
+Then walk the runbook's five-minute triage on the data:
 
-# Raw logs: every prompt/request/response, including LLM reasoning_content when available
-curl "https://api.bolna.ai/executions/$EXECUTION_ID/log" \
-  -H "Authorization: Bearer $BOLNA_API_KEY"
-```
+1. **Outcome.** `status`, then `termination_reason`, `hangup_by` and `hangup_reason`. They say whether the call connected, who ended it and why. A non-null `error_message` usually is the answer.
+2. **Transcript.** Read `progression` turn by turn. Look for the caller repeating themselves, interrupted agent turns, failed function calls and the turn where the call went off course.
+3. **Latency.** Find the slowest turns in `progression` and which part dominates: transcriber, LLM time to first token, or voice. Thresholds are in `references/latency-metrics.md`.
+4. **Tools, webhooks and data.** Function-call rows in `logs`, the `webhook` entry (check each delivery's `http_status_code` and `error`: `status: success` only means deliveries were recorded), and `extracted_data`.
+5. **Agent config.** Compare what happened with the field that controls it in `get_agent`, using the symptom list below.
 
-The execution payload has `latency_data` — the source of truth for "why is the call slow." See `references/latency-metrics.md`.
+While the call is still running, `call-disconnected` is not final. Wait for `completed` before you judge duration, cost, recording or extraction.
+
+## Report the diagnosis
+
+Keep it to four parts:
+
+- **What happened**, in one line.
+- **Evidence**: the turn, log line or value that proves it (for example `llm time_to_first_token: 2400 ms on turns 3-6`).
+- **Fix**: the exact field and value, for example `task_config.hangup_after_silence: 10 → 20`.
+- **Check**: what to look for on the next test call.
+
+Change one thing at a time. Apply a fix only when the user says so:
+
+- `update_agent` changes the prompt, welcome message, webhook URL, voice, telephony provider and calling guardrails.
+- `task_config`, transcriber, LLM and tool changes need the full update `PUT /v2/agent/{agent_id}` or the dashboard. Show the exact JSON to change.
+
+After a fix, hand over to `test-agent` to place a test call and confirm it.
 
 ## Symptom → fix
 
@@ -79,9 +91,9 @@ For graph agents, prefer `repeat_after_silence_seconds` on individual nodes plus
 
 ### "Call ends too soon after the agent speaks"
 
-Two likely settings:
+Three likely causes:
 
-- `task_config.hangup_after_LLMCall: true` — call ends immediately after the agent's first response. Use only for one-shot announcements.
+- `task_config.hangup_after_LLMCall` with `call_cancellation_prompt` — when `true`, an LLM check after each agent turn ends the call once the prompt's condition is met. `false` means the agent never hangs up on its own (silence and max-duration limits still apply).
 - `task_config.call_terminate` — hard duration cap in seconds. Default `300` (5 min). Bump for longer use cases.
 - LLM-prompted hangup in the system prompt ("if the user says goodbye, hang up"). Loosen the trigger if it's firing too eagerly.
 
@@ -146,10 +158,10 @@ Don't add `failed` / `error` to `retry_on_statuses` unless you've confirmed the 
 
 Walk these in order:
 
-1. `agent_config.webhook_url` set on the agent? (Inspect with `GET /v2/agent/{id}`.)
+1. `agent_config.webhook_url` set on the agent? (`get_agent`.) The bundle's `webhook` entry shows each delivery for calls from the last 14 days.
 2. URL publicly reachable on HTTPS? Test with `curl -X POST https://your-server/webhook -d '{}'`.
 3. Server returns `2xx` to Bolna's POST? Non-2xx triggers Bolna's retry, but eventually stops.
-4. Firewall whitelists Bolna's source IP `13.203.39.153`?
+4. Firewall allows Bolna's source IPs `13.203.39.153`, `13.126.9.249` and `13.202.133.53`?
 5. Deduping by `execution_id` + `status`? Bolna POSTs on every status transition — multiple events per call is normal.
 6. Receiver doesn't timeout (~10s)? If it does, return `2xx` immediately and process async.
 
@@ -172,15 +184,11 @@ Without it, transcripts show what the LLM *intended* to say; with it, they show 
 
 ### SIP trunk: "call connects but no audio"
 
-Classic SRTP mismatch. See `setup-sip-trunk/SKILL.md` § Troubleshooting. Quick fixes:
+RTP is blocked between the carrier and Bolna. Allow the RTP port range from `get_trunk_connection_details` (`GET /trunk/pop`) to and from Bolna's media address, and turn off silence suppression at the carrier: Bolna hangs up after 60 seconds with no RTP. See [SIP trunk troubleshooting](https://www.bolna.ai/docs/sip-trunking/troubleshooting).
 
-- `media_encryption: "no"` for testing.
-- `media_encryption_optimistic: true` to fall back to clear RTP automatically.
-- Confirm carrier has SRTP enabled if you intend to keep `sdes`.
+### SIP trunk: "outbound call fails" or "inbound call refused"
 
-### SIP trunk: "outbound INVITE silently fails"
-
-Likely UDP fragmentation on large SIP headers. Switch `transport: "transport-tcp"`.
+Outbound: the agent's `telephony_provider` must be `trunk` and `from_phone_number` must be a number on an active, outbound-enabled trunk. Inbound: the carrier's signalling IP must be on the trunk's carrier IPs, or Bolna answers SIP `403`. Read the SIP code with `list_trunk_calls`, and test the trunk without an agent using `start_trunk_test_call` or `arm_trunk_inbound_test`. See `setup-sip-trunk`.
 
 ### Batch: "lots of calls failed / weren't placed"
 
@@ -197,7 +205,7 @@ Compliance: the DLT registration, header registration, or template registration 
 
 ## Inspecting raw logs
 
-`GET /executions/{id}/log` returns every prompt, request, and response in order. Each entry has:
+`get_execution_raw_logs` (`GET /executions/{id}/log`) returns every prompt, request, and response in order. Each entry has:
 
 | Field | What it tells you |
 |---|---|
@@ -226,6 +234,9 @@ The raw logs are the most powerful debugging tool Bolna provides. Use them befor
 
 ## See also
 
+- [Debugging runbook](https://www.bolna.ai/docs/troubleshooting/debugging-runbook) — the dashboard version of this method, with playbooks by symptom.
+- `test-agent` — test call, review, fix, call again.
+- `audit-agent` — check an agent's config before problems reach calls.
 - `get-executions` — full `/executions/{id}` and `/executions/{id}/log` reference.
 - `https://raw.githubusercontent.com/bolna-ai/skills/main/references/call-statuses.md` — what each status means.
 - `https://raw.githubusercontent.com/bolna-ai/skills/main/references/hangup-codes.md` — interpreting `hangup_by` + `hangup_code` + `hangup_reason`.

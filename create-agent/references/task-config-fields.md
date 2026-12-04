@@ -25,7 +25,7 @@ The `task_config` block on a conversation task controls latency, interruption, v
 | Field | Default | Use case |
 |---|---|---|
 | `call_terminate` | `300` (sec, 5 min) | Hard cap on total call duration. Raise for long support / coaching calls. |
-| `hangup_after_LLMCall` | `false` | If `true`, call ends right after the agent's first response. **Only** for one-shot announcements (SMS-OTP-style verification reads, broadcast messages). |
+| `hangup_after_LLMCall` | `false` | If `true`, an LLM check after each agent turn decides whether the call is over and hangs up. If `false`, the agent never hangs up on its own; silence and max-duration limits still apply. |
 | `call_hangup_message` | string or dict | Final line the agent reads before disconnecting. Dict form keyed by language for multilingual. |
 | `call_cancellation_prompt` | string | Secondary LLM prompt evaluated on the transcript to decide if the call should end. Used in long, complex flows where simple silence/duration rules aren't enough. |
 | `auto_reschedule` | `false` | Auto-reschedule on no-answer / busy according to the agent's retry policy. |

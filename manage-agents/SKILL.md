@@ -68,10 +68,10 @@ curl --request PATCH \
   --url "https://api.bolna.ai/v2/agent/$AGENT_ID" \
   --header "Authorization: Bearer $BOLNA_API_KEY" \
   --header "Content-Type: application/json" \
-  --data '{"agent_config":{"telephony_provider":"sip-trunk"}}'
+  --data '{"agent_config":{"telephony_provider":"trunk"}}'
 ```
 
-After this, map a SIP trunk phone number with `setup-inbound` for inbound calls, or use a trunk DID as the outbound caller ID.
+After this, assign the agent to trunk numbers for inbound calls and pass a trunk number as `from_phone_number` on outbound calls — see `setup-sip-trunk`.
 
 ## Stop queued calls
 
@@ -95,8 +95,10 @@ curl --request DELETE \
 
 | When | Use |
 |---|---|
-| Renaming, swapping voice, updating webhook URL, changing the system prompt, toggling `task_config` flags | `PATCH` |
-| Wholesale replacement of `agent_config` from a backed-up document | `PUT` |
+| Renaming, swapping voice, updating webhook URL, changing the system prompt, calling guardrails, telephony provider | `PATCH` |
+| Wholesale replacement of `agent_config` from a backed-up document, or any change to `task_config` flags, the transcriber, the LLM or tools | `PUT` |
+
+The Bolna MCP `update_agent` tool sends the same `PATCH`, so it changes the same fields. `PATCH` doesn't accept `task_config`, the transcriber, the LLM or tools: for those use the full `PUT` (after `get_agent`, keeping everything else) or the dashboard.
 
 `PUT` requires the **full** `agent_config` body — anything you omit is dropped. Common bug: PUT-ing a partial body loses `tools_config.api_tools` or `ingest_source_config`. Prefer `PATCH` when you only know a subset of fields.
 
