@@ -95,10 +95,10 @@ curl --request DELETE \
 
 | When | Use |
 |---|---|
-| Renaming, swapping voice, updating webhook URL, changing the system prompt, toggling `task_config` flags | `PATCH` |
-| Wholesale replacement of `agent_config` from a backed-up document | `PUT` |
+| Renaming, swapping voice, updating webhook URL, changing the system prompt, calling guardrails, telephony provider | `PATCH` |
+| Wholesale replacement of `agent_config` from a backed-up document, or any change to `task_config` flags, the transcriber, the LLM or tools | `PUT` |
 
-This table is about the REST endpoints. The Bolna MCP `update_agent` tool is narrower: it changes the name, welcome message, prompt, webhook URL, voice and telephony provider. For `task_config`, the transcriber, the LLM or tools through MCP, use the full `PUT` (after `get_agent`, keeping everything else) or the dashboard.
+The Bolna MCP `update_agent` tool sends the same `PATCH`, so it changes the same fields. `PATCH` doesn't accept `task_config`, the transcriber, the LLM or tools: for those use the full `PUT` (after `get_agent`, keeping everything else) or the dashboard.
 
 `PUT` requires the **full** `agent_config` body — anything you omit is dropped. Common bug: PUT-ing a partial body loses `tools_config.api_tools` or `ingest_source_config`. Prefer `PATCH` when you only know a subset of fields.
 

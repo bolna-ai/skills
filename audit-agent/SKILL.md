@@ -39,7 +39,7 @@ Run every check. Each one is **pass**, **warn** (works, but risky) or **fail** (
 |---|---|---|---|---|
 | 1 | Silence hangup | `task_config.hangup_after_silence` | `0` on an agent with no other way to end a silent call | Over 30 s, or under 5 s (an unset value is the default, 10 s) |
 | 2 | Maximum call length | `task_config.call_terminate` | | Over 900 s, or under 120 s (an unset value is the default, 300 s) |
-| 3 | Telephony matches the number | `tools_config.input.provider`, `tools_config.output.provider` | Differs from the `telephony_provider` of the number the agent calls from or answers on | `input` and `output` differ |
+| 3 | Telephony matches the number | `tools_config.input.provider`, `tools_config.output.provider` | Differs from the `telephony_provider` of the number the agent calls from or answers on. Skip this check when the provider is `trunk`: its numbers live on trunks, not in `list_phone_numbers`, so check 4 covers it | `input` and `output` differ |
 | 4 | Trunk agent has a trunk number | provider `trunk` | No number on an active trunk in `list_trunks` | Number exists but the trunk isn't `ready` |
 | 5 | Legacy SIP | provider `sip-trunk` | | Uses Legacy SIP trunks: move to `trunk` with `setup-sip-trunk` |
 | 6 | Webhook | `agent_config.webhook_url` | | Unset: results only reach the dashboard and polling |
@@ -54,7 +54,7 @@ Run every check. Each one is **pass**, **warn** (works, but risky) or **fail** (
 | 15 | Voicemail | `task_config.voicemail` | | `false` on an outbound agent: voicemail greetings run full calls |
 | 16 | Recent outcomes | Last 50 calls from `list_agent_executions` | Over 20% `failed` or `error` | Over 40% `no-answer` or `busy`, or one `termination_reason` above 30% |
 
-Skip a check that doesn't apply (inbound agents skip 8, 14 and 15) and say so. Don't invent checks for fields the agent doesn't have.
+Skip a check that doesn't apply (inbound agents skip 8, 14 and 15; `trunk` agents skip 3) and say so. Don't invent checks for fields the agent doesn't have.
 
 ## Report
 

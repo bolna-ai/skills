@@ -93,7 +93,7 @@ Change what the user asks and show only the changed parts again.
 1. Build the body as `create-agent` § Request shape shows: one `conversation` task, `pipelines: [["transcriber", "llm", "synthesizer"]]` (array of arrays), the prompt under `agent_prompts.task_1.system_prompt`, and `hangup_after_LLMCall` plus `call_cancellation_prompt` in `task_config`.
 2. `create_agent`. It returns `agent_id` (REST returns `201`).
 3. `get_agent` and check the saved config matches what you showed. `list_agent_variables` must list exactly the variables from Step 3.
-4. If a fix is needed, `update_agent` takes the name, welcome message, prompt, webhook URL, voice and telephony provider. Anything else (`task_config`, transcriber, LLM, tools) needs the full update `PUT /v2/agent/{agent_id}` or the dashboard.
+4. If a fix is needed, `update_agent` takes the name, welcome message, prompt, webhook URL, voice, telephony provider and calling guardrails. Anything else (`task_config`, transcriber, LLM, tools) needs the full update `PUT /v2/agent/{agent_id}` or the dashboard.
 
 ## Step 6: Hand over and test
 

@@ -56,7 +56,7 @@ Read `get_execution_debug` the way `debug-bolna-calls` § From an execution ID d
 Pick the problem that matters most and propose one change, in the format of `debug-bolna-calls` § Report the diagnosis:
 
 - Wording, flow or missing facts: edit the prompt with `prompt-writing`, and send it with `update_agent` (`agent_prompts.task_1.system_prompt`).
-- Welcome message, voice, webhook or telephony provider: `update_agent`.
+- Welcome message, voice, webhook, telephony provider or calling guardrails: `update_agent`.
 - Silence, interruption, endpointing, call length, voicemail, transcriber or LLM: the full update `PUT /v2/agent/{agent_id}`, or the dashboard. Show the exact JSON.
 - Wrong or missing extracted data: change the disposition with `bolna-extraction-designer`, then run `test_dispositions` on this call's transcript before calling again.
 

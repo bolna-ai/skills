@@ -57,7 +57,7 @@ For each operation:
 | `required` | Only what the API can't run without |
 | `pre_call_message` | A short line for anything that can take over half a second |
 
-Leave out of `parameters` anything Bolna already knows, and fill it from context instead: `{from_number}`, `{to_number}`, `{agent_id}`, `{call_sid}` and any `user_data` key from the call.
+Leave out of `parameters` anything Bolna already knows, and fill it from context with a `%(name)s` placeholder in `param`: `%(from_number)s`, `%(to_number)s`, `%(agent_id)s`, `%(call_sid)s` and any `user_data` key from the call. A `{name}` in `param` is not replaced: the API would receive the literal text. `from_number` is who placed the call, so pick the customer's side by the agent's direction: `%(to_number)s` when the agent dials out, `%(from_number)s` when it answers (see `references/bolna-core.md` and [Using variables in custom functions](https://www.bolna.ai/docs/tool-calling/custom-function-variables)).
 
 Then the `tools_params` entry, keyed by the same `name`:
 
@@ -83,7 +83,7 @@ Then the `tools_params` entry, keyed by the same `name`:
       "method": "GET",
       "url": "https://api.example.com/orders/lookup",
       "api_token": "Bearer <ORDERS_API_TOKEN>",
-      "param": { "order_id": "%(order_id)s", "phone": "{from_number}" },
+      "param": { "order_id": "%(order_id)s", "phone": "%(to_number)s" },
       "headers": {}
     }
   }

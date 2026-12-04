@@ -49,7 +49,7 @@ Keep it to four parts:
 
 Change one thing at a time. Apply a fix only when the user says so:
 
-- `update_agent` changes the prompt, welcome message, webhook URL, voice and telephony provider.
+- `update_agent` changes the prompt, welcome message, webhook URL, voice, telephony provider and calling guardrails.
 - `task_config`, transcriber, LLM and tool changes need the full update `PUT /v2/agent/{agent_id}` or the dashboard. Show the exact JSON to change.
 
 After a fix, hand over to `test-agent` to place a test call and confirm it.

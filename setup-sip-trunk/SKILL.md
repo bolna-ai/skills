@@ -64,7 +64,7 @@ Then add, as needed:
 
 ## Step 3: Add numbers
 
-`add_number_to_trunk` with `e164` (`^\+[1-9]\d{6,14}$`) and `destination_key`: the called number as the carrier puts it in the Request-URI, without the `+`. It defaults to the number's digits; set it when the carrier sends a national format. A number can be live on only one trunk: a duplicate returns `409 number_taken`.
+`add_number_to_trunk` with `e164` (`^\+[1-9]\d{6,14}$`) and `destination_key`: the called number as the carrier puts it in the Request-URI, without the `+`. It is required on the REST API (a missing or empty value returns `422`), so send the number's digits explicitly, or the carrier's national format if that is what it sends. Only the MCP tool fills it in, with the number's digits, when you leave it out. A number can be live on only one trunk: a duplicate returns `409 number_taken`.
 
 ## Step 4: Configure the carrier
 
