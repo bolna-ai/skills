@@ -18,7 +18,7 @@ metadata:
 - Endpoint: `POST https://api.bolna.ai/v2/agent`
 - Auth: `Authorization: Bearer $BOLNA_API_KEY`
 - Body root: `agent_config` and `agent_prompts`
-- Response: `201` with `agent_id` and `state: created`
+- Response: `200` with `agent_id` and `status: created`
 - Do not use deprecated `/agent` v1 endpoints for new agents.
 
 ## Minimum creation flow
