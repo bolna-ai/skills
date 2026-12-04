@@ -5,10 +5,10 @@ One small service with two jobs: proxy routes the agent calls during a call (`PO
 Environment variables:
 
 - `UPSTREAM_BASE_URL`, `UPSTREAM_TOKEN`: the system the tools act on.
-- `RECEIVER_SECRET`: a long random string (at least 16 characters; the service refuses to start otherwise) that only you and your Bolna function know. Every route requires it. Bolna's source IPs are shared by every Bolna customer, so an IP check alone can't tell your agent from someone else's.
-- `TRUSTED_PROXY_HOPS`: how many proxies *you control* sit in front of the service (`0` if none, the default). It only matters for the webhook's IP check. Set it above `0` only when the service can't be reached except through them.
+- `RECEIVER_SECRET`: a long random string (at least 16 characters; the service refuses to start otherwise) that only you and your Bolna function know. Every route requires it. Bolna's source IPs are platform addresses, not unique to your account, so an IP check alone can't tell your agent from someone else's.
+- `TRUSTED_PROXY_HOPS`: how many proxies *you control* sit in front of the service (`0` if none, the default). Set it above `0` only when the service can't be reached except through them.
 
-The three IPs are Bolna's documented **webhook** sources, so only the webhook route checks them. Bolna doesn't document the addresses custom-function calls leave from, so the tool routes rely on the secret. If you confirm those addresses with Bolna, add the same IP check there.
+Every route checks both: the secret, and Bolna's three source IPs (the same IPs send custom-function calls and webhooks).
 
 The webhook route can't send custom headers, so the secret goes in the webhook URL you give Bolna: `https://<your-receiver>/bolna/webhook?token=<RECEIVER_SECRET>`. A URL secret shows up in access logs and in `get_agent` output: strip query strings from your logs, and rotate the secret if it leaks.
 
@@ -70,6 +70,7 @@ def check_ip(request: Request) -> None:
 
 @app.post("/tools/cancel_order")
 async def cancel_order(request: Request):
+    check_ip(request)
     check_secret(request.headers.get("x-receiver-secret"))
     args = await read_json(request)
     order_id = args.get("order_id")
@@ -141,13 +142,11 @@ function sameSecret(value) {
   return given.length === SECRET.length && crypto.timingSafeEqual(given, SECRET);
 }
 
-// Tool routes: secret only (Bolna doesn't document the IPs function calls use).
-// Webhook: secret plus Bolna's documented webhook IPs.
-function guard(getSecret, { checkIp = false } = {}) {
+// Every route needs Bolna's source IP and the receiver secret.
+function guard(getSecret) {
   return (req, res, next) => {
     const ip = (req.ip || "").replace(/^::ffff:/, "");
-    const ipOk = !checkIp || BOLNA_IPS.has(ip);
-    return ipOk && sameSecret(getSecret(req)) ? next() : res.sendStatus(403);
+    return BOLNA_IPS.has(ip) && sameSecret(getSecret(req)) ? next() : res.sendStatus(403);
   };
 }
 
@@ -169,7 +168,7 @@ app.post("/tools/cancel_order", guard((req) => req.get("x-receiver-secret")), js
   }
 });
 
-app.post("/bolna/webhook", guard((req) => req.query.token, { checkIp: true }), json, (req, res) => {
+app.post("/bolna/webhook", guard((req) => req.query.token), json, (req, res) => {
   const { id, status } = req.body ?? {};
   if (typeof id !== "string" || typeof status !== "string") return res.sendStatus(400); // Bolna retries non-2xx
   const key = `${id}:${status}`;
